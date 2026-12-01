@@ -3331,3 +3331,52 @@ body.eden-live-body #eden-artist-live-exit {
 }
 .account-search-result span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .account-search-result small { color: #aaa2b8; }
+
+
+/* ================= HOME GLOBAL DISCOVERY ================= */
+.home-discovery-section {
+    max-width: 900px;
+    margin: 24px auto;
+}
+.home-discovery-section > label {
+    display: block;
+    margin: 0 0 9px;
+    color: #d8d2e4;
+    font-size: 13px;
+    font-weight: 600;
+}
+#home-discovery-section #account-search-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    color: #fff;
+    background: #17131f;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 13px;
+    font: inherit;
+}
+.discover-search-note {
+    margin: 12px 0 0;
+    color: var(--muted, #aaa);
+    font-size: 12px;
+}
+.profile-action-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 420px);
+    margin: 12px auto 8px;
+}
+.profile-action-row button {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+}
+.profile-edit-toggle {
+    margin: 0;
+}
+.profile-back-button {
+    margin: 6px auto 14px;
+}
