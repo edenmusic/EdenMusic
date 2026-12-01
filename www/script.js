@@ -2202,7 +2202,7 @@ setupHomeTikTokReelViewer();
 
 
 function hideFanAuthPanels() {
-    ["fan-login-panel", "fan-register-panel", "fan-forgot-panel", "fan-account-panel"]
+    ["fan-login-panel", "fan-register-panel", "fan-forgot-panel", "fan-password-recovery-panel", "fan-account-panel"]
         .forEach(id => {
             const panel = document.getElementById(id);
             if (panel) panel.style.display = "none";
@@ -2259,6 +2259,92 @@ window.showFanRegister = showFanRegister;
 window.showFanLogin = showFanLogin;
 window.showFanForgotPassword = showFanForgotPassword;
 window.sendFanPasswordReset = sendFanPasswordReset;
+
+let fanPasswordRecoveryActive = false;
+
+function showFanPasswordRecovery() {
+    const screen = document.getElementById("fan-account-screen");
+    if (!screen) return;
+
+    closeProfileScreen();
+    screen.classList.add("active");
+    screen.style.display = "block";
+
+    hideFanAuthPanels();
+    const panel = document.getElementById("fan-password-recovery-panel");
+    if (panel) panel.style.display = "block";
+
+    const message = document.getElementById("fan-password-recovery-message");
+    if (message) message.textContent = "Your reset link is valid. Enter and confirm your new password.";
+
+    document.getElementById("fan-new-password")?.focus();
+}
+
+supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+        fanPasswordRecoveryActive = true;
+        showFanPasswordRecovery();
+    }
+});
+
+async function saveFanNewPassword() {
+    const passwordInput = document.getElementById("fan-new-password");
+    const confirmInput = document.getElementById("fan-confirm-new-password");
+    const message = document.getElementById("fan-password-recovery-message");
+    const button = document.getElementById("fan-save-password-button");
+    const password = passwordInput?.value || "";
+    const confirmation = confirmInput?.value || "";
+
+    if (!fanPasswordRecoveryActive) {
+        if (message) message.textContent = "This reset session is no longer active. Request a new password-reset link.";
+        return;
+    }
+
+    if (password.length < 8) {
+        if (message) message.textContent = "Your new password must be at least 8 characters.";
+        passwordInput?.focus();
+        return;
+    }
+
+    if (password !== confirmation) {
+        if (message) message.textContent = "The passwords do not match.";
+        confirmInput?.focus();
+        return;
+    }
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Saving...";
+    }
+
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) {
+            throw sessionError || new Error("Your reset link has expired. Request a new one.");
+        }
+
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+
+        fanPasswordRecoveryActive = false;
+        if (passwordInput) passwordInput.value = "";
+        if (confirmInput) confirmInput.value = "";
+        if (message) message.textContent = "Your password has been updated successfully. You are signed in.";
+        if (button) {
+            button.textContent = "Password Updated";
+            button.disabled = true;
+        }
+    } catch (error) {
+        console.error("Fan password update error:", error);
+        if (message) message.textContent = error.message || "We couldn't update your password. Request a new reset link and try again.";
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Save New Password";
+        }
+    }
+}
+
+window.saveFanNewPassword = saveFanNewPassword;
 
 async function registerFanAccount() {
     const nameInput = document.getElementById("fan-register-name");
