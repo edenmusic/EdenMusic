@@ -3036,27 +3036,34 @@ body.eden-live-body #eden-artist-live-exit {
 /* ================= EDEN FAN ACCOUNT AUTH DESIGN ================= */
 #fan-account-screen .fan-auth-panel {
     display: block;
-    width: min(100%, 480px);
-    max-width: 480px;
+    width: min(100% - 32px, 520px);
+    max-width: 520px;
     margin: 24px auto;
-    padding: 28px;
-    background: #111016;
-    border: 1px solid rgba(180,92,255,.35);
-    border-radius: 20px;
+    padding: 26px;
     box-sizing: border-box;
+    color: #fff;
+    background: #100c1c;
+    border: 1px solid rgba(145, 65, 235, .72);
+    border-radius: 20px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .28), 0 0 24px rgba(126, 45, 220, .10);
 }
 #fan-account-screen .fan-auth-panel[style*="display:none"],
 #fan-account-screen .fan-auth-panel[style*="display: none"] {
     display: none !important;
 }
 #fan-account-screen .fan-auth-panel h3 {
-    margin: 8px 0;
-    font-size: 26px;
+    margin: 0 0 22px;
+    color: #e4c5ff;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-align: center;
 }
 #fan-account-screen .fan-auth-description {
-    color: var(--muted);
+    margin: -10px 0 22px;
+    color: #c5afd9;
     line-height: 1.5;
-    margin: 0 0 24px;
+    text-align: center;
 }
 #fan-account-screen .fan-form-field {
     display: flex;
@@ -3064,14 +3071,16 @@ body.eden-live-body #eden-artist-live-exit {
     align-items: stretch;
     width: 100%;
     gap: 8px;
-    margin-bottom: 18px;
+    margin: 0 0 18px;
 }
 #fan-account-screen .fan-form-field label {
     display: block;
     width: 100%;
-    color: white;
+    margin: 0;
+    color: #fff;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 700;
+    line-height: 1.35;
     text-align: left;
 }
 #fan-account-screen .fan-form-field input {
@@ -3080,41 +3089,62 @@ body.eden-live-body #eden-artist-live-exit {
     min-width: 0;
     min-height: 50px;
     padding: 13px 15px;
-    color: white;
-    background: #211d2b;
-    border: 1px solid rgba(190,175,215,.35);
+    box-sizing: border-box;
+    color: #fff;
+    background: #211a30;
+    border: 1px solid rgba(190, 155, 235, .38);
     border-radius: 11px;
     font: inherit;
-    box-sizing: border-box;
+}
+#fan-account-screen .fan-form-field input::placeholder {
+    color: #a99bbd;
+    opacity: 1;
 }
 #fan-account-screen .fan-form-field input:focus {
-    outline: 1px solid var(--accent);
+    outline: 2px solid #a34bff;
+    outline-offset: 1px;
+    border-color: #a34bff;
 }
 #fan-account-screen .fan-auth-primary {
     display: block;
     width: 100%;
-    min-height: 50px;
-    margin: 12px 0 16px;
+    min-height: 52px;
+    margin: 8px 0 18px;
+    padding: 13px 18px;
+    color: #fff;
+    background: linear-gradient(100deg, #7620d8, #922cf0);
+    border: 1px solid rgba(205, 155, 255, .4);
     border-radius: 12px;
+    font-weight: 800;
+    letter-spacing: .02em;
 }
 #fan-account-screen .fan-auth-link {
     display: block;
     width: fit-content;
     margin: -4px 0 14px auto;
+    color: #d7a8ff;
 }
 #fan-account-screen .fan-auth-secondary {
     display: block;
     width: 100%;
-    min-height: 48px;
+    min-height: 46px;
+    margin-top: 4px;
     padding: 12px;
-    color: white;
-    border: 1px solid rgba(210,190,235,.7);
+    color: #d7b8f4;
+    background: transparent;
+    border: 1px solid rgba(190, 155, 235, .38);
     border-radius: 11px;
+    text-align: center;
 }
 #fan-account-screen .fan-auth-message {
     margin: 8px 0 14px;
-    color: var(--muted);
+    color: #c5afd9;
+    text-align: center;
 }
 @media (max-width: 520px) {
-    #fan-account-screen .fan-auth-panel { padding: 22px; }
+    #fan-account-screen .fan-auth-panel {
+        width: calc(100% - 24px);
+        margin: 18px auto;
+        padding: 22px 18px;
+    }
 }
