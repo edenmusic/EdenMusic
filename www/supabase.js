@@ -127,15 +127,17 @@ function storeEdenSession(session) {
     localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
     const accounts = readEdenAccounts();
     const existing = accounts.findIndex(account => account.user_id === userId);
+    const previous = existing >= 0 ? accounts[existing] : {};
     const entry = {
+        ...previous,
         user_id: userId,
-        email: session.user.email || "",
-        display_name: session.user.user_metadata?.display_name || session.user.email?.split("@")[0] || "Eden Music Account",
-        role: "account",
-        avatar_url: "",
+        email: session.user.email || previous.email || "",
+        display_name: previous.display_name || session.user.user_metadata?.display_name || session.user.email?.split("@")[0] || "Eden Music Account",
+        role: previous.role || "account",
+        avatar_url: previous.avatar_url || "",
         last_used_at: new Date().toISOString()
     };
-    if (existing >= 0) accounts[existing] = { ...accounts[existing], ...entry };
+    if (existing >= 0) accounts[existing] = entry;
     else accounts.push(entry);
     writeEdenAccounts(accounts);
 }
