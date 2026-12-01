@@ -1772,12 +1772,9 @@ async function loadPublicProfile(targetUserId = null) {
     const editPanel = document.getElementById("profile-edit-panel");
     const followButton = document.getElementById("profile-follow-button");
     const backButton = document.getElementById("profile-back-to-own-button");
-    const vaultButton = document.getElementById("profile-fan-vault-button");
-    const searchSection = document.getElementById("account-discovery-section");
 
     if (artistHeader) artistHeader.style.display = "block";
     if (fanAccessSection) fanAccessSection.style.display = session?.user ? "none" : "block";
-    if (searchSection) searchSection.style.display = "block";
 
     let ownProfile = null;
     if (session?.user) {
@@ -1849,7 +1846,6 @@ async function loadPublicProfile(targetUserId = null) {
     if (editToggle) editToggle.setAttribute("aria-expanded", "false");
     if (followButton) followButton.style.display = session?.user && !isOwnProfile ? "inline-flex" : "none";
     if (backButton) backButton.style.display = targetUserId && !isOwnProfile ? "inline-flex" : "none";
-    if (vaultButton) vaultButton.style.display = isOwnProfile && ["fan", "developer"].includes(profile.role) ? "inline-flex" : "none";
 
     if (isOwnProfile) {
         const usernameInput = document.getElementById("profile-edit-username");
@@ -2005,46 +2001,81 @@ async function searchAccounts() {
     const input = document.getElementById("account-search-input");
     const results = document.getElementById("account-search-results");
     if (!input || !results) return;
-    const query = input.value.trim().replace(/[%_]/g, "");
+    const query = input.value.trim().replace(/[%,_]/g, "");
     if (query.length < 2) {
         results.textContent = query ? "Enter at least 2 characters." : "";
         return;
     }
-    results.textContent = "Searching...";
-    const [byUsername, byName] = await Promise.all([
-        supabase.from("profiles").select("user_id, username, display_name, avatar_url, role").ilike("username", "%" + query + "%").limit(12),
-        supabase.from("profiles").select("user_id, username, display_name, avatar_url, role").ilike("display_name", "%" + query + "%").limit(12)
+
+    results.textContent = "Searching Eden Music...";
+    const pattern = "%" + query + "%";
+    const [profiles, events, vaultVideos, linkedVideos, songs] = await Promise.all([
+        supabase.from("profiles").select("user_id, username, display_name, avatar_url, role")
+            .or("username.ilike." + pattern + ",display_name.ilike." + pattern).limit(8),
+        supabase.from("upcoming_events").select("id, title, description, event_date, venue, city, country")
+            .or("title.ilike." + pattern + ",description.ilike." + pattern + ",venue.ilike." + pattern + ",city.ilike." + pattern + ",country.ilike." + pattern)
+            .order("event_date", { ascending: true }).limit(8),
+        supabase.from("fun_vault_videos").select("id, title, description, thumbnail_url, created_at")
+            .eq("is_published", true).or("title.ilike." + pattern + ",description.ilike." + pattern).limit(8),
+        supabase.from("linked_account_content").select("id, title, description, thumbnail_url, created_at, destination")
+            .eq("status", "approved").in("destination", ["home", "both"])
+            .or("title.ilike." + pattern + ",description.ilike." + pattern).limit(8),
+        supabase.from("song").select("id, title, artist, cover_url")
+            .or("title.ilike." + pattern + ",artist.ilike." + pattern).limit(8)
     ]);
-    const error = byUsername.error || byName.error;
-    if (error) {
-        console.error("Account search error:", error);
-        results.textContent = "Account search is unavailable right now.";
+
+    const failed = [profiles, events, vaultVideos, linkedVideos, songs].find(result => result.error);
+    if (failed) {
+        console.error("Global search error:", failed.error);
+        results.textContent = "Search is temporarily unavailable. Please try again.";
         return;
     }
-    const unique = new Map();
-    [...(byUsername.data || []), ...(byName.data || [])].forEach(profile => unique.set(profile.user_id, profile));
+
+    const matches = [
+        ...(profiles.data || []).map(item => ({ type: "Account", title: item.display_name || "Eden Music Member",
+            subtitle: (item.username ? "@" + item.username : "No username") + " · " +
+                (item.role === "developer" ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
+            image: item.avatar_url, action: () => {
+                openProfileScreen().then(() => loadPublicProfile(item.user_id));
+            }})),
+        ...(events.data || []).map(item => ({ type: "Event", title: item.title || "Upcoming event",
+            subtitle: [item.venue, item.city, item.country, item.event_date ? new Date(item.event_date).toLocaleDateString() : ""].filter(Boolean).join(" · "),
+            action: () => document.getElementById("home-upcoming-events")?.scrollIntoView({ behavior: "smooth", block: "center" }) })),
+        ...(vaultVideos.data || []).map(item => ({ type: "Video · Fan Vault", title: item.title || "Untitled video",
+            subtitle: item.description || "Exclusive video", image: item.thumbnail_url,
+            action: () => openFanVault() })),
+        ...(linkedVideos.data || []).map(item => ({ type: "Video", title: item.title || "Untitled video",
+            subtitle: item.description || "Published video", image: item.thumbnail_url,
+            action: () => document.getElementById("public-reels-container")?.scrollIntoView({ behavior: "smooth", block: "center" }) })),
+        ...(songs.data || []).map(item => ({ type: "Music", title: item.title || "Untitled track",
+            subtitle: item.artist || "Eden Music", image: item.cover_url,
+            action: () => document.querySelector(".featured-song")?.scrollIntoView({ behavior: "smooth", block: "center" }) }))
+    ];
+
     results.innerHTML = "";
-    const matches = [...unique.values()].slice(0, 12);
     if (!matches.length) {
-        results.textContent = "No accounts found.";
+        results.textContent = "No matching accounts, events, videos or music found.";
         return;
     }
-    matches.forEach(profile => {
+
+    matches.slice(0, 25).forEach(match => {
         const row = document.createElement("button");
         row.type = "button";
         row.className = "account-search-result";
-        const img = document.createElement("img");
-        img.alt = "";
-        img.src = profile.avatar_url || "";
-        img.style.display = profile.avatar_url ? "block" : "none";
+        if (match.image) {
+            const img = document.createElement("img");
+            img.alt = "";
+            img.src = match.image;
+            row.appendChild(img);
+        }
         const details = document.createElement("span");
         const strong = document.createElement("strong");
-        strong.textContent = profile.display_name || "Eden Music Member";
+        strong.textContent = match.title;
         const small = document.createElement("small");
-        small.textContent = (profile.username ? "@" + profile.username : "No username") + " · " + (profile.role === "developer" ? "Artist" : profile.role === "fan" ? "Fan" : "Member");
+        small.textContent = match.type + " · " + match.subtitle;
         details.append(strong, small);
-        row.append(img, details);
-        row.addEventListener("click", () => loadPublicProfile(profile.user_id));
+        row.appendChild(details);
+        row.addEventListener("click", match.action);
         results.appendChild(row);
     });
 }
@@ -2054,7 +2085,7 @@ function setupAccountSearch() {
     input.dataset.bound = "true";
     input.addEventListener("input", () => {
         clearTimeout(accountSearchTimer);
-        accountSearchTimer = setTimeout(searchAccounts, 250);
+        accountSearchTimer = setTimeout(searchAccounts, 300);
     });
 }
 setupAccountSearch();
