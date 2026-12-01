@@ -899,10 +899,18 @@ button {
 }
 
 
-/* Developer dashboard is hidden until authentication succeeds */
+/* Developer dashboard content stays hidden until authentication succeeds. */
 #developer-dashboard-header,
 #developer-controls {
     display: none;
+}
+
+.artist-dashboard.login-required > :not(#developer-login):not(button) {
+    display: none !important;
+}
+
+.artist-dashboard.login-required #developer-login {
+    display: flex !important;
 }
 
 /* ================= DEVELOPER RELEASE LIBRARY ================= */
