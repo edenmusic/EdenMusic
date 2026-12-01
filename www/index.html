@@ -902,6 +902,23 @@
 
 <!-- ================= PUBLIC PROFILE SCREEN ================= -->
 <section id="profile-screen" class="profile-screen">
+    <div class="profile-more-options">
+        <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
+        <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
+            <div class="profile-more-options-heading">MORE OPTIONS</div>
+            <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
+                <span class="eyebrow">ACCOUNT CENTRE</span>
+                <h3>Your Accounts</h3>
+                <p>Switch between your saved Eden Music accounts.</p>
+                <div id="account-centre-list" class="account-centre-list"></div>
+                <div class="account-centre-add-actions">
+                    <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
+                    <button type="button" class="secondary-btn" onclick="addAnotherAccount('developer')">+ Add Artist Account</button>
+                </div>
+                <p id="account-centre-message" aria-live="polite"></p>
+            </div>
+        </div>
+    </div>
     <div id="artist-public-profile-header" class="profile-header-card">
 
         <div class="profile-avatar-wrapper">
@@ -948,18 +965,6 @@
         <button class="primary-btn" onclick="openFanVault()">🔐 Enter Fan Vault</button>
     </div>
 
-
-    <div id="account-centre-section" class="profile-section" style="display:none;">
-        <span class="eyebrow">ACCOUNT CENTRE</span>
-        <h3>Your Accounts</h3>
-        <p>Switch between your saved Eden Music accounts.</p>
-        <div id="account-centre-list" class="account-centre-list"></div>
-        <div class="account-centre-add-actions">
-            <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
-            <button type="button" class="secondary-btn" onclick="addAnotherAccount('developer')">+ Add Artist Account</button>
-        </div>
-        <p id="account-centre-message" aria-live="polite"></p>
-    </div>
 
     <div class="profile-section fan-access-section">
         <span class="eyebrow">FAN ACCOUNT</span>
