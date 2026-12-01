@@ -904,6 +904,7 @@
         <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
         <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
             <div class="profile-more-options-heading">MORE OPTIONS</div>
+            <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openDeveloperDashboard()" style="display:none;">Artist Dashboard</button>
             <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out of Fan Account</button>
             <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out of Artist Account</button>
             <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
@@ -975,14 +976,6 @@
         </button>
     </div>
 
-    <div class="profile-section developer-access-section" id="developer-access-section" style="display:none;">
-        <span class="eyebrow">DEVELOPER</span>
-        <h3>Artist Dashboard</h3>
-
-        <button class="secondary-btn" onclick="openDeveloperDashboard()">
-            Developer Access
-        </button>
-    </div>
 </section>
 
 <!-- ================= FAN VAULT SCREEN ================= -->
