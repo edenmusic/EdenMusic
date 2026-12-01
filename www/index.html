@@ -941,6 +941,20 @@
             <div id="public-profile-avatar-placeholder" class="profile-avatar">👤</div>
         </div>
 
+
+
+        <h2 id="public-profile-name">Eden</h2>
+        <p id="public-profile-username" class="account-profile-username"></p>
+        <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
+        <p id="public-profile-role" class="account-profile-role"></p>
+        <div id="profile-follow-summary" class="profile-follow-summary">
+            <span><strong id="profile-followers-count">0</strong> followers</span>
+            <span><strong id="profile-following-count">0</strong> following</span>
+        </div>
+        <div class="profile-action-row">
+            <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
+            <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
+        </div>
         <div id="profile-edit-panel" class="profile-edit-panel" style="display:none;">
             <div class="profile-edit-field">
                 <label for="profile-edit-username">Username</label>
@@ -960,19 +974,6 @@
             </div>
             <button type="button" id="profile-edit-save" class="primary-btn" onclick="saveAccountProfile()">Save Changes</button>
             <p id="profile-edit-message" aria-live="polite"></p>
-        </div>
-
-        <h2 id="public-profile-name">Eden</h2>
-        <p id="public-profile-username" class="account-profile-username"></p>
-        <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
-        <p id="public-profile-role" class="account-profile-role"></p>
-        <div id="profile-follow-summary" class="profile-follow-summary">
-            <span><strong id="profile-followers-count">0</strong> followers</span>
-            <span><strong id="profile-following-count">0</strong> following</span>
-        </div>
-        <div class="profile-action-row">
-            <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
-            <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
         </div>
         <button type="button" id="profile-back-to-own-button" class="secondary-btn profile-back-button" onclick="loadPublicProfile()" style="display:none;">Back to my profile</button>
     </div>
