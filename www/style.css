@@ -1326,6 +1326,7 @@ button {
     flex: 0 0 85%;
     scroll-snap-align: start;
 }
+}
 
 /* FAN VAULT TOP BACK BUTTON */
 #fan-vault-screen .fan-vault-top-back {
