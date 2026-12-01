@@ -1640,12 +1640,17 @@ async function renderEdenAccountCentre(activeUserId = null) {
     list.replaceChildren();
     const fanLogoutButton = document.getElementById("profile-fan-logout-button");
     const artistLogoutButton = document.getElementById("profile-artist-logout-button");
+    const artistDashboardButton = document.getElementById("profile-artist-dashboard-button");
+    if (artistDashboardButton) artistDashboardButton.style.display = "none";
     if (fanLogoutButton) fanLogoutButton.style.display = "none";
     if (artistLogoutButton) artistLogoutButton.style.display = "none";
     if (!activeUserId) return;
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     if (activeAccount?.role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (activeAccount?.role === "developer" && artistLogoutButton) artistLogoutButton.style.display = "block";
+    if (activeAccount?.role === "developer") {
+        if (artistLogoutButton) artistLogoutButton.style.display = "block";
+        if (artistDashboardButton) artistDashboardButton.style.display = "block";
+    }
 
     const accounts = window.getSavedEdenAccounts?.() || [];
     for (const account of accounts) {
@@ -1737,7 +1742,6 @@ async function addAnotherAccount(role) {
 window.addAnotherAccount = addAnotherAccount;
 
 async function loadPublicProfile() {
-    const developerAccess = document.getElementById("developer-access-section");
     const fanAccountProfile = document.getElementById("fan-account-profile-section");
     const fanAccessSection = document.querySelector(".fan-access-section");
     const artistProfileHeader = document.getElementById("artist-public-profile-header");
@@ -1746,7 +1750,6 @@ async function loadPublicProfile() {
     // Start with the public artist profile visible for guests.
     if (artistProfileHeader) artistProfileHeader.style.display = "";
     if (artistSocialSection) artistSocialSection.style.display = "";
-    if (developerAccess) developerAccess.style.display = "none";
     if (fanAccountProfile) fanAccountProfile.style.display = "none";
     if (fanAccessSection) fanAccessSection.style.display = "block";
 
@@ -1767,7 +1770,6 @@ async function loadPublicProfile() {
         await renderEdenAccountCentre(session.user.id);
 
         if (currentRole === "developer") {
-            if (developerAccess) developerAccess.style.display = "block";
             if (fanAccessSection) fanAccessSection.style.display = "none";
         } else if (currentRole === "fan") {
             if (artistProfileHeader) artistProfileHeader.style.display = "none";
