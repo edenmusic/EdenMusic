@@ -1588,23 +1588,26 @@ async function renderEdenAccountCentre(activeUserId = null) {
 }
 
 async function addAnotherAccount(role) {
-    const message = document.getElementById("account-centre-message");
     const { data: { session } } = await supabase.auth.getSession();
+
+    // Save the current account's still-valid session without signing it out.
     if (session?.user) await window.saveEdenAccount?.(session.user);
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-        if (message) message.textContent = error.message;
-        return;
-    }
+
+    // Signing in to the new account will replace the active client session.
+    // The previous account's separately stored refresh token remains valid for switching back.
+    closeProfileScreen();
 
     if (role === "fan") {
-        await openFanAccountScreen();
+        const screen = document.getElementById("fan-account-screen");
+        if (!screen) {
+            console.error("Fan account screen not found.");
+            return;
+        }
+        screen.classList.add("active");
+        screen.style.display = "block";
         showFanLogin();
         return;
     }
-
-    // Close the Profile overlay before opening the full-screen Artist Dashboard.
-    closeProfileScreen();
 
     const dashboard = document.getElementById("artist-dashboard");
     const loginPanel = document.getElementById("developer-login");
