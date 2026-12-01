@@ -1742,7 +1742,6 @@ async function loadPublicProfile() {
     const fanAccessSection = document.querySelector(".fan-access-section");
     const artistProfileHeader = document.getElementById("artist-public-profile-header");
     const artistSocialSection = document.getElementById("artist-public-social-section");
-    const profileLogout = document.getElementById("profile-logout-button");
 
     // Start with the public artist profile visible for guests.
     if (artistProfileHeader) artistProfileHeader.style.display = "";
@@ -1750,7 +1749,6 @@ async function loadPublicProfile() {
     if (developerAccess) developerAccess.style.display = "none";
     if (fanAccountProfile) fanAccountProfile.style.display = "none";
     if (fanAccessSection) fanAccessSection.style.display = "block";
-    if (profileLogout) profileLogout.style.display = "none";
 
     const { data: { session } } = await supabase.auth.getSession();
     let currentRole = null;
@@ -1771,7 +1769,6 @@ async function loadPublicProfile() {
         if (currentRole === "developer") {
             if (developerAccess) developerAccess.style.display = "block";
             if (fanAccessSection) fanAccessSection.style.display = "none";
-            if (profileLogout) profileLogout.style.display = "block";
         } else if (currentRole === "fan") {
             if (artistProfileHeader) artistProfileHeader.style.display = "none";
             if (artistSocialSection) artistSocialSection.style.display = "none";
