@@ -448,11 +448,20 @@ async function developerLogin() {
             .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
         if (!profile) {
-            if (message) message.textContent = "This account has no artist approval record. Submit an artist registration request first.";
-            return;
+            const suggestedName = user.email?.split("@")[0] || "Artist";
+            const { data: pendingProfile, error: createError } = await supabase.from("profiles")
+                .insert({ user_id: user.id, display_name: suggestedName, bio: "", avatar_url: "", role: "user" })
+                .select("user_id, role, display_name, avatar_url")
+                .single();
+            if (createError) throw createError;
+            profile = pendingProfile;
         }
         if (profile.role !== "developer") {
-            if (message) message.textContent = "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves your account.";
+            if (message) {
+                message.textContent = profile.role === "fan"
+                    ? "This is a Fan Account. Use Add Artist Account with an authorised artist account to access the dashboard."
+                    : "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves it.";
+            }
             return;
         }
         developerUserId = user.id;
