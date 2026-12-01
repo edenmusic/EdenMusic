@@ -329,76 +329,153 @@ document.body.classList.add("player-open");
 
 // 3. Media Ingestion Node Engine (Artist Dashboard Preference)
 let developerUserId = null;
+function showArtistAuthPanel(panelId) {
+    ["artist-login-panel","artist-register-panel","artist-forgot-panel","artist-password-recovery-panel"].forEach(id => {
+        const panel = document.getElementById(id);
+        if (panel) panel.style.display = id === panelId ? "block" : "none";
+    });
+}
+
+function showArtistLogin() { showArtistAuthPanel("artist-login-panel"); }
+function showArtistRegister() { showArtistAuthPanel("artist-register-panel"); }
+function showArtistForgotPassword() {
+    const email = document.getElementById("developer-email")?.value.trim();
+    const target = document.getElementById("artist-forgot-email");
+    if (target && email) target.value = email;
+    showArtistAuthPanel("artist-forgot-panel");
+}
+window.showArtistLogin = showArtistLogin;
+window.showArtistRegister = showArtistRegister;
+window.showArtistForgotPassword = showArtistForgotPassword;
+
+async function registerArtistAccount() {
+    const name = document.getElementById("artist-register-name")?.value.trim();
+    const email = document.getElementById("artist-register-email")?.value.trim();
+    const password = document.getElementById("artist-register-password")?.value || "";
+    const message = document.getElementById("artist-register-message");
+    const button = document.getElementById("artist-register-button");
+    if (!name || !email || password.length < 8) {
+        if (message) message.textContent = "Enter your artist name, email, and a password of at least 8 characters.";
+        return;
+    }
+    if (button) { button.disabled = true; button.textContent = "Submitting..."; }
+    try {
+        const { data, error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+        if (!data.user) throw new Error("The registration request could not be created.");
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session) {
+            const { error: profileError } = await supabase.from("profiles").insert({
+                user_id: data.user.id, display_name: name, bio: "", avatar_url: "", role: "user"
+            });
+            if (profileError) throw profileError;
+        }
+        if (message) message.textContent = sessionData?.session
+            ? "Request submitted. Your account is awaiting approval. Dashboard access will be enabled only after an administrator approves it."
+            : "Request created. Confirm your email, then sign in. Your artist access will remain pending until an administrator approves it.";
+        ["artist-register-name","artist-register-email","artist-register-password"].forEach(id => {
+            const field = document.getElementById(id); if (field) field.value = "";
+        });
+    } catch (error) {
+        console.error("Artist registration request error:", error);
+        if (message) message.textContent = error.message || "Could not submit the registration request.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Submit Request"; }
+    }
+}
+window.registerArtistAccount = registerArtistAccount;
+
+async function sendArtistPasswordReset() {
+    const email = document.getElementById("artist-forgot-email")?.value.trim();
+    const message = document.getElementById("artist-forgot-message");
+    const button = document.getElementById("artist-reset-button");
+    if (!email) { if (message) message.textContent = "Please enter your email address."; return; }
+    if (button) { button.disabled = true; button.textContent = "Sending..."; }
+    try {
+        const redirectTo = window.location.origin + window.location.pathname + "?account=artist";
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        if (message) message.textContent = "If an account exists for that email, a password-reset link has been sent.";
+    } catch (error) {
+        if (message) message.textContent = error.message || "Could not send the reset link.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Send Reset Link"; }
+    }
+}
+window.sendArtistPasswordReset = sendArtistPasswordReset;
+
+let artistPasswordRecoveryActive = false;
+async function saveArtistNewPassword() {
+    const password = document.getElementById("artist-new-password")?.value || "";
+    const confirmation = document.getElementById("artist-confirm-new-password")?.value || "";
+    const message = document.getElementById("artist-password-recovery-message");
+    const button = document.getElementById("artist-save-password-button");
+    if (!artistPasswordRecoveryActive) { if (message) message.textContent = "This reset session is no longer active. Request a new reset link."; return; }
+    if (password.length < 8) { if (message) message.textContent = "Your new password must be at least 8 characters."; return; }
+    if (password !== confirmation) { if (message) message.textContent = "The passwords do not match."; return; }
+    if (button) { button.disabled = true; button.textContent = "Saving..."; }
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !session) throw sessionError || new Error("Your reset link has expired. Request a new one.");
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        artistPasswordRecoveryActive = false;
+        document.getElementById("artist-new-password").value = "";
+        document.getElementById("artist-confirm-new-password").value = "";
+        if (message) message.textContent = "Password updated successfully. You can now sign in with your new password.";
+        if (button) button.textContent = "Password Updated";
+    } catch (error) {
+        if (message) message.textContent = error.message || "Could not update your password.";
+        if (button) { button.disabled = false; button.textContent = "Save New Password"; }
+    }
+}
+window.saveArtistNewPassword = saveArtistNewPassword;
+
 async function developerLogin() {
     const emailInput = document.getElementById("developer-email");
     const passwordInput = document.getElementById("developer-password");
     const message = document.getElementById("developer-login-message");
     const button = document.getElementById("developer-login-button");
-
     const email = emailInput?.value.trim();
     const password = passwordInput?.value;
-
-    if (!email || !password) {
-        if (message) message.textContent = "Enter your email and password.";
-        return;
-    }
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = "Signing in...";
-    }
-
-    const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-    });
-
-    if (error) {
-        console.error("Developer login error:", error);
-        if (message) message.textContent = "Login failed. Check your credentials.";
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Developer Login";
+    if (!email || !password) { if (message) message.textContent = "Enter your email and password."; return; }
+    if (button) { button.disabled = true; button.textContent = "Signing in..."; }
+    try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        const user = data.user;
+        const { data: profile, error: profileError } = await supabase.from("profiles")
+            .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (!profile) {
+            if (message) message.textContent = "This account has no artist approval record. Submit an artist registration request first.";
+            return;
         }
-        return;
-    }
-
-    const userId = data.user?.id;
-    developerUserId = userId;
-
-    const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role, display_name")
-        .eq("user_id", userId)
-        .single();
-
-    if (profileError || profile?.role !== "developer") {
-        await supabase.auth.signOut();
-        if (message) message.textContent = "This account is not authorized as a developer.";
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Developer Login";
+        if (profile.role !== "developer") {
+            if (message) message.textContent = "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves your account.";
+            return;
         }
-        return;
-    }
-
-    if (message) message.textContent = `Welcome, ${profile.display_name || "Developer"}.`;
-
-    document.getElementById("artist-dashboard")?.classList.remove("login-required");
-    document.getElementById("developer-login").style.display = "none";
-    document.getElementById("developer-dashboard-header").style.display = "block";
-    document.getElementById("developer-controls").style.display = "flex";
-    await loadDeveloperProfile();
-    await loadFunVaultVideos();
-
-    if (button) {
-        button.disabled = false;
-        button.textContent = "Developer Login";
+        developerUserId = user.id;
+        await window.saveEdenAccount?.(user, profile);
+        if (passwordInput) passwordInput.value = "";
+        document.getElementById("artist-dashboard")?.classList.remove("login-required");
+        document.getElementById("developer-login").style.display = "none";
+        document.getElementById("developer-dashboard-header").style.display = "block";
+        document.getElementById("developer-controls").style.display = "flex";
+        const profileScreen = document.getElementById("profile-screen");
+        if (profileScreen) { profileScreen.classList.add("active"); profileScreen.style.display = ""; }
+        await loadDeveloperProfile();
+        await loadFunVaultVideos();
+        await loadDeveloperReleases();
+        await loadPublicProfile();
+        if (message) message.textContent = "";
+    } catch (error) {
+        console.error("Artist sign-in error:", error);
+        if (message) message.textContent = error.message || "Sign in failed. Check your details and try again.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Sign In"; }
     }
 }
-
 window.developerLogin = developerLogin;
 
 async function loadDeveloperReleases() {
@@ -1612,16 +1689,11 @@ async function addAnotherAccount(role) {
     }
 
     const dashboard = document.getElementById("artist-dashboard");
-    const loginPanel = document.getElementById("developer-login");
-    const header = document.getElementById("developer-dashboard-header");
-    const controls = document.getElementById("developer-controls");
     if (dashboard) {
         dashboard.classList.add("login-required");
         dashboard.style.display = "block";
     }
-    if (loginPanel) loginPanel.style.display = "block";
-    if (header) header.style.display = "none";
-    if (controls) controls.style.display = "none";
+    showArtistLogin();
 }
 
 window.addAnotherAccount = addAnotherAccount;
@@ -2412,8 +2484,18 @@ function showFanPasswordRecovery() {
 
 supabase.auth.onAuthStateChange((event) => {
     if (event === "PASSWORD_RECOVERY") {
-        fanPasswordRecoveryActive = true;
-        showFanPasswordRecovery();
+        const isArtistRecovery = new URLSearchParams(window.location.search).get("account") === "artist";
+        if (isArtistRecovery) {
+            artistPasswordRecoveryActive = true;
+            const dashboard = document.getElementById("artist-dashboard");
+            if (dashboard) dashboard.style.display = "block";
+            showArtistAuthPanel("artist-password-recovery-panel");
+            const message = document.getElementById("artist-password-recovery-message");
+            if (message) message.textContent = "Your reset link is valid. Enter and confirm your new password.";
+        } else {
+            fanPasswordRecoveryActive = true;
+            showFanPasswordRecovery();
+        }
     }
 });
 
@@ -6435,6 +6517,7 @@ async function restoreDeveloperDashboard() {
         loginPanel.style.display = "block";
         header.style.display = "none";
         controls.style.display = "none";
+        showArtistLogin();
         return false;
     }
 
@@ -6448,6 +6531,7 @@ async function restoreDeveloperDashboard() {
         loginPanel.style.display = "block";
         header.style.display = "none";
         controls.style.display = "none";
+        showArtistLogin();
         return false;
     }
 
