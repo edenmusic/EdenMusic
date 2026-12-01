@@ -2639,7 +2639,7 @@ async function fanLogout() {
     const fanAccessSection = document.querySelector(".fan-access-section");
     if (fanAccessSection) fanAccessSection.style.display = "block";
 
-    showFanRegister();
+    showFanLogin();
 }
 
 function closeFanAccountScreen() {
