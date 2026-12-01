@@ -1603,6 +1603,9 @@ async function addAnotherAccount(role) {
         return;
     }
 
+    // Close the Profile overlay before opening the full-screen Artist Dashboard.
+    closeProfileScreen();
+
     const dashboard = document.getElementById("artist-dashboard");
     const loginPanel = document.getElementById("developer-login");
     const header = document.getElementById("developer-dashboard-header");
