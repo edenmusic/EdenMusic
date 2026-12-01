@@ -1610,6 +1610,18 @@ async function saveDeveloperProfile() {
 }
 
 
+function toggleProfileMoreOptions(forceOpen) {
+    const menu = document.getElementById("profile-more-options-menu");
+    const button = document.getElementById("profile-more-options-button");
+    if (!menu || !button) return;
+    const shouldOpen = typeof forceOpen === "boolean"
+        ? forceOpen
+        : menu.style.display === "none";
+    menu.style.display = shouldOpen ? "block" : "none";
+    button.setAttribute("aria-expanded", String(shouldOpen));
+}
+window.toggleProfileMoreOptions = toggleProfileMoreOptions;
+
 async function renderEdenAccountCentre(activeUserId = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
