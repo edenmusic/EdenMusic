@@ -3277,3 +3277,10 @@ body.eden-live-body #eden-artist-live-exit {
     align-items: flex-start;
     flex-direction: column;
 }
+
+.profile-menu-logout {
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
+    text-align: left;
+}
