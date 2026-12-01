@@ -1941,41 +1941,27 @@ window.closeDeveloperDashboard = closeDeveloperDashboard;
 
 async function developerLogout() {
     const { error } = await supabase.auth.signOut();
-
     if (error) {
         console.error("Developer logout error:", error);
         return;
     }
-
     developerUserId = null;
-
     const dashboard = document.getElementById("artist-dashboard");
-    if (dashboard) {
-        dashboard.style.display = "none";
-    }
-
+    if (dashboard) dashboard.style.display = "none";
     const loginPanel = document.getElementById("developer-login");
-    if (loginPanel) {
-        loginPanel.style.display = "block";
-    }
-
+    if (loginPanel) loginPanel.style.display = "block";
     const dashboardHeader = document.getElementById("developer-dashboard-header");
-    if (dashboardHeader) {
-        dashboardHeader.style.display = "none";
-    }
-
+    if (dashboardHeader) dashboardHeader.style.display = "none";
     const controls = document.getElementById("developer-controls");
-    if (controls) {
-        controls.style.display = "none";
-    }
-
+    if (controls) controls.style.display = "none";
     const profileScreen = document.getElementById("profile-screen");
     if (profileScreen) {
         profileScreen.style.display = "";
         profileScreen.classList.add("active");
     }
+    toggleProfileMoreOptions(false);
+    await loadPublicProfile();
 }
-
 window.developerLogout = developerLogout;
 
 async function saveEditedLyrics() {
@@ -2957,26 +2943,19 @@ function setupFanAvatarUpload() {
 
 async function fanLogout() {
     const { error } = await supabase.auth.signOut();
-
     if (error) {
         console.error("Fan logout error:", error);
         return;
     }
-
-    const profileLogout = document.getElementById("profile-logout-button");
-    if (profileLogout) profileLogout.style.display = "none";
-
-    const developerAccess = document.getElementById("developer-access-section");
-    if (developerAccess) developerAccess.style.display = "none";
-
-    const fanAccountProfile = document.getElementById("fan-account-profile-section");
-    if (fanAccountProfile) fanAccountProfile.style.display = "none";
-
-    const fanAccessSection = document.querySelector(".fan-access-section");
-    if (fanAccessSection) fanAccessSection.style.display = "block";
-
-    showFanLogin();
+    closeProfileMoreOptions?.(false);
+    const fanScreen = document.getElementById("fan-account-screen");
+    if (fanScreen) {
+        fanScreen.classList.remove("active");
+        fanScreen.style.display = "none";
+    }
+    await loadPublicProfile();
 }
+
 
 function closeFanAccountScreen() {
     const screen = document.getElementById("fan-account-screen");
