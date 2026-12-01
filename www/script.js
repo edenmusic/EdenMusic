@@ -1757,132 +1757,309 @@ async function addAnotherAccount(role) {
 
 window.addAnotherAccount = addAnotherAccount;
 
-async function loadPublicProfile() {
-    const fanAccountProfile = document.getElementById("fan-account-profile-section");
-    const fanAccessSection = document.querySelector(".fan-access-section");
-    const artistProfileHeader = document.getElementById("artist-public-profile-header");
-    const artistSocialSection = document.getElementById("artist-public-social-section");
+let activeViewedProfileId = null;
+let activeOwnProfileId = null;
+let accountSearchTimer = null;
 
-    // Start with the public artist profile visible for guests.
-    if (artistProfileHeader) artistProfileHeader.style.display = "";
-    if (artistSocialSection) artistSocialSection.style.display = "";
-    if (fanAccountProfile) fanAccountProfile.style.display = "none";
-    if (fanAccessSection) fanAccessSection.style.display = "block";
-
+async function loadPublicProfile(targetUserId = null) {
     const { data: { session } } = await supabase.auth.getSession();
-    let currentRole = null;
+    const fanAccessSection = document.querySelector(".fan-access-section");
+    const artistHeader = document.getElementById("artist-public-profile-header");
+    const socialSection = document.getElementById("artist-public-social-section");
+    const editToggle = document.getElementById("profile-edit-toggle");
+    const editPanel = document.getElementById("profile-edit-panel");
+    const followButton = document.getElementById("profile-follow-button");
+    const backButton = document.getElementById("profile-back-to-own-button");
+    const vaultButton = document.getElementById("profile-fan-vault-button");
+    const searchSection = document.getElementById("account-discovery-section");
 
+    if (artistHeader) artistHeader.style.display = "block";
+    if (fanAccessSection) fanAccessSection.style.display = session?.user ? "none" : "block";
+    if (searchSection) searchSection.style.display = "block";
+
+    let ownProfile = null;
     if (session?.user) {
-        const { data: currentProfile, error: currentProfileError } = await supabase
-            .from("profiles")
-            .select("role, display_name, avatar_url")
-            .eq("user_id", session.user.id)
-            .maybeSingle();
+        const { data, error } = await supabase.from("profiles")
+            .select("user_id, username, display_name, bio, avatar_url, role")
+            .eq("user_id", session.user.id).maybeSingle();
+        if (error) console.error("Account profile load error:", error);
+        ownProfile = data || null;
+        activeOwnProfileId = session.user.id;
+        await window.saveEdenAccount?.(session.user, ownProfile);
+        await renderEdenAccountCentre(session.user.id, ownProfile?.role || null);
+    } else {
+        activeOwnProfileId = null;
+        await renderEdenAccountCentre(null);
+    }
 
-        if (!currentProfileError) {
-            currentRole = currentProfile?.role || null;
-            await window.saveEdenAccount?.(session.user, currentProfile);
+    let profile = null;
+    if (targetUserId) {
+        const { data, error } = await supabase.from("profiles")
+            .select("user_id, username, display_name, bio, avatar_url, role")
+            .eq("user_id", targetUserId).maybeSingle();
+        if (error) console.error("Selected profile load error:", error);
+        profile = data || null;
+    } else if (session?.user && ownProfile) {
+        profile = ownProfile;
+    } else {
+        const { data, error } = await supabase.from("profiles")
+            .select("user_id, username, display_name, bio, avatar_url, role")
+            .eq("role", "developer").limit(1).maybeSingle();
+        if (error) console.error("Public artist profile error:", error);
+        profile = data || null;
+    }
+
+    if (!profile) {
+        if (document.getElementById("public-profile-name")) {
+            document.getElementById("public-profile-name").textContent = "Profile unavailable";
         }
-        await renderEdenAccountCentre(session.user.id, currentRole);
+        return;
+    }
 
-        if (currentRole === "developer") {
-            if (fanAccessSection) fanAccessSection.style.display = "none";
-        } else if (currentRole === "fan") {
-            if (artistProfileHeader) artistProfileHeader.style.display = "none";
-            if (artistSocialSection) artistSocialSection.style.display = "none";
-            if (fanAccountProfile) fanAccountProfile.style.display = "block";
-            if (fanAccessSection) fanAccessSection.style.display = "none";
+    activeViewedProfileId = profile.user_id;
+    const isOwnProfile = !!session?.user && profile.user_id === session.user.id;
+    const name = document.getElementById("public-profile-name");
+    const username = document.getElementById("public-profile-username");
+    const bio = document.getElementById("public-profile-bio");
+    const avatar = document.getElementById("public-profile-avatar");
+    const placeholder = document.getElementById("public-profile-avatar-placeholder");
+    const roleLabel = document.getElementById("public-profile-role");
 
-            const fanName = document.getElementById("fan-profile-name");
-            const fanEmail = document.getElementById("fan-profile-email");
-            const fanAvatar = document.getElementById("public-fan-profile-avatar");
-            const fanAvatarPlaceholder = document.getElementById("public-fan-profile-avatar-placeholder");
+    if (name) name.textContent = profile.display_name || (profile.role === "developer" ? "Eden" : "Eden Music Member");
+    if (username) username.textContent = profile.username ? "@" + profile.username : "";
+    if (bio) bio.textContent = profile.bio || "";
+    if (roleLabel) roleLabel.textContent = profile.role === "developer" ? "Artist" : profile.role === "fan" ? "Fan" : "Member";
 
-            if (fanName) fanName.textContent = currentProfile.display_name || "Fan Account";
-            if (fanEmail) fanEmail.textContent = session.user.email || "";
+    if (avatar && placeholder) {
+        if (profile.avatar_url) {
+            avatar.src = profile.avatar_url;
+            avatar.style.display = "block";
+            placeholder.style.display = "none";
+        } else {
+            avatar.removeAttribute("src");
+            avatar.style.display = "none";
+            placeholder.style.display = "flex";
+        }
+    }
 
-            if (fanAvatar && fanAvatarPlaceholder) {
-                if (currentProfile.avatar_url) {
-                    fanAvatar.src = currentProfile.avatar_url;
-                    fanAvatar.style.display = "block";
-                    fanAvatarPlaceholder.style.display = "none";
-                } else {
-                    fanAvatar.removeAttribute("src");
-                    fanAvatar.style.display = "none";
-                    fanAvatarPlaceholder.style.display = "flex";
-                }
+    if (editToggle) editToggle.style.display = isOwnProfile ? "inline-flex" : "none";
+    if (editPanel) editPanel.style.display = "none";
+    if (editToggle) editToggle.setAttribute("aria-expanded", "false");
+    if (followButton) followButton.style.display = session?.user && !isOwnProfile ? "inline-flex" : "none";
+    if (backButton) backButton.style.display = targetUserId && !isOwnProfile ? "inline-flex" : "none";
+    if (vaultButton) vaultButton.style.display = isOwnProfile && ["fan", "developer"].includes(profile.role) ? "inline-flex" : "none";
+
+    if (isOwnProfile) {
+        const usernameInput = document.getElementById("profile-edit-username");
+        const displayInput = document.getElementById("profile-edit-display-name");
+        const bioInput = document.getElementById("profile-edit-bio");
+        const fileInput = document.getElementById("profile-edit-avatar");
+        if (usernameInput) usernameInput.value = profile.username || "";
+        if (displayInput) displayInput.value = profile.display_name || "";
+        if (bioInput) bioInput.value = profile.bio || "";
+        if (fileInput) fileInput.value = "";
+        const msg = document.getElementById("profile-edit-message");
+        if (msg) msg.textContent = "";
+    }
+
+    const followers = await supabase.from("account_follows").select("id", { count: "exact", head: true }).eq("following_id", profile.user_id);
+    const following = await supabase.from("account_follows").select("id", { count: "exact", head: true }).eq("follower_id", profile.user_id);
+    const followersCount = document.getElementById("profile-followers-count");
+    const followingCount = document.getElementById("profile-following-count");
+    if (followersCount) followersCount.textContent = String(followers.count || 0);
+    if (followingCount) followingCount.textContent = String(following.count || 0);
+
+    if (followButton && session?.user && !isOwnProfile) {
+        const { data: existingFollow } = await supabase.from("account_follows")
+            .select("id").eq("follower_id", session.user.id).eq("following_id", profile.user_id).maybeSingle();
+        followButton.textContent = existingFollow ? "Following" : "Follow";
+        followButton.classList.toggle("is-following", !!existingFollow);
+    }
+
+    if (socialSection) socialSection.style.display = profile.role === "developer" ? "block" : "none";
+    const socialContainer = document.getElementById("public-social-links");
+    if (socialContainer) {
+        socialContainer.innerHTML = "";
+        if (profile.role === "developer") {
+            const { data: links, error: linksError } = await supabase.from("profile_social_links")
+                .select("platform_name, profile_url").eq("profile_user_id", profile.user_id)
+                .order("created_at", { ascending: true });
+            if (linksError) console.error("Public social links error:", linksError);
+            if (!links?.length) {
+                const empty = document.createElement("p");
+                empty.textContent = "No social links added yet.";
+                socialContainer.appendChild(empty);
+            } else {
+                links.forEach(link => {
+                    const anchor = document.createElement("a");
+                    anchor.href = link.profile_url;
+                    anchor.target = "_blank";
+                    anchor.rel = "noopener noreferrer";
+                    anchor.textContent = link.platform_name;
+                    socialContainer.appendChild(anchor);
+                });
             }
         }
     }
+}
 
-    if (!session?.user) await renderEdenAccountCentre(null);
+function toggleProfileEditor(forceOpen) {
+    const panel = document.getElementById("profile-edit-panel");
+    const button = document.getElementById("profile-edit-toggle");
+    if (!panel || !button) return;
+    const open = typeof forceOpen === "boolean" ? forceOpen : panel.style.display === "none";
+    panel.style.display = open ? "block" : "none";
+    button.setAttribute("aria-expanded", String(open));
+    button.textContent = open ? "Close Editor" : "Edit Profile";
+}
+window.toggleProfileEditor = toggleProfileEditor;
 
-    const nameElement = document.getElementById("public-profile-name");
-    const bioElement = document.getElementById("public-profile-bio");
-    const avatarImage = document.getElementById("public-profile-avatar");
-    const avatarPlaceholder = document.getElementById("public-profile-avatar-placeholder");
-    const socialContainer = document.getElementById("public-social-links");
+async function saveAccountProfile() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user || session.user.id !== activeOwnProfileId || activeViewedProfileId !== session.user.id) return;
 
-    // The artist profile data is only displayed to guests and the artist account.
-    if (currentRole === "fan") return;
-    if (!nameElement || !bioElement || !socialContainer) return;
+    const usernameInput = document.getElementById("profile-edit-username");
+    const displayInput = document.getElementById("profile-edit-display-name");
+    const bioInput = document.getElementById("profile-edit-bio");
+    const fileInput = document.getElementById("profile-edit-avatar");
+    const button = document.getElementById("profile-edit-save");
+    const message = document.getElementById("profile-edit-message");
+    const username = (usernameInput?.value || "").trim().replace(/^@+/, "").toLowerCase();
+    const displayName = (displayInput?.value || "").trim();
+    const bio = (bioInput?.value || "").trim();
+    const file = fileInput?.files?.[0] || null;
 
-    const { data: profile, error } = await supabase
-        .from("profiles")
-        .select("user_id, display_name, bio, avatar_url")
-        .eq("role", "developer")
-        .limit(1)
-        .maybeSingle();
+    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+        if (message) message.textContent = "Username must be 3–24 characters using letters, numbers or underscores.";
+        return;
+    }
+    if (!displayName) {
+        if (message) message.textContent = "Please enter a display name.";
+        return;
+    }
+    if (file && (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024)) {
+        if (message) message.textContent = "Choose an image under 5 MB.";
+        return;
+    }
 
+    if (button) { button.disabled = true; button.textContent = "Saving..."; }
+    if (message) message.textContent = "Saving your profile...";
+    try {
+        const updates = { username, display_name: displayName, bio };
+        if (file) {
+            const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+            const path = session.user.id + "/avatar." + extension;
+            const { error: uploadError } = await supabase.storage.from("profiles-avatars")
+                .upload(path, file, { upsert: true, contentType: file.type });
+            if (uploadError) throw uploadError;
+            const { data } = supabase.storage.from("profiles-avatars").getPublicUrl(path);
+            updates.avatar_url = data.publicUrl + "?v=" + Date.now();
+        }
+
+        const { error } = await supabase.from("profiles").update(updates).eq("user_id", session.user.id);
+        if (error) throw error;
+        if (message) message.textContent = "Profile updated successfully.";
+        await loadPublicProfile();
+        toggleProfileEditor(false);
+    } catch (error) {
+        console.error("Profile update error:", error);
+        if (message) message.textContent = error?.code === "23505" ? "That username is already taken." : (error.message || "Could not update your profile.");
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Save Changes"; }
+    }
+}
+window.saveAccountProfile = saveAccountProfile;
+
+async function toggleAccountFollow() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return;
+    if (!activeViewedProfileId || activeViewedProfileId === session.user.id) return;
+    const button = document.getElementById("profile-follow-button");
+    if (button) button.disabled = true;
+    try {
+        const { data: existing, error: lookupError } = await supabase.from("account_follows")
+            .select("id").eq("follower_id", session.user.id).eq("following_id", activeViewedProfileId).maybeSingle();
+        if (lookupError) throw lookupError;
+        if (existing) {
+            const { error } = await supabase.from("account_follows").delete().eq("id", existing.id);
+            if (error) throw error;
+        } else {
+            const { error } = await supabase.from("account_follows").insert({
+                follower_id: session.user.id, following_id: activeViewedProfileId
+            });
+            if (error) throw error;
+        }
+        await loadPublicProfile(activeViewedProfileId);
+    } catch (error) {
+        console.error("Account follow error:", error);
+        if (button) button.textContent = "Try Again";
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+window.toggleAccountFollow = toggleAccountFollow;
+
+async function searchAccounts() {
+    const input = document.getElementById("account-search-input");
+    const results = document.getElementById("account-search-results");
+    if (!input || !results) return;
+    const query = input.value.trim().replace(/[%_]/g, "");
+    if (query.length < 2) {
+        results.textContent = query ? "Enter at least 2 characters." : "";
+        return;
+    }
+    results.textContent = "Searching...";
+    const [byUsername, byName] = await Promise.all([
+        supabase.from("profiles").select("user_id, username, display_name, avatar_url, role").ilike("username", "%" + query + "%").limit(12),
+        supabase.from("profiles").select("user_id, username, display_name, avatar_url, role").ilike("display_name", "%" + query + "%").limit(12)
+    ]);
+    const error = byUsername.error || byName.error;
     if (error) {
-        console.error("Public profile error:", error);
+        console.error("Account search error:", error);
+        results.textContent = "Account search is unavailable right now.";
         return;
     }
-
-    if (!profile) return;
-
-    nameElement.textContent = profile.display_name || "Eden";
-    bioElement.textContent = profile.bio || "R&B Artist & Producer";
-
-    if (profile.avatar_url && avatarImage && avatarPlaceholder) {
-        avatarImage.src = profile.avatar_url;
-        avatarImage.style.display = "block";
-        avatarPlaceholder.style.display = "none";
-    } else if (avatarImage && avatarPlaceholder) {
-        avatarImage.removeAttribute("src");
-        avatarImage.style.display = "none";
-        avatarPlaceholder.style.display = "flex";
-    }
-
-    socialContainer.innerHTML = "";
-
-    const { data: links, error: linksError } = await supabase
-        .from("profile_social_links")
-        .select("platform_name, profile_url")
-        .eq("profile_user_id", profile.user_id)
-        .order("created_at", { ascending: true });
-
-    if (linksError) {
-        console.error("Public social links error:", linksError);
+    const unique = new Map();
+    [...(byUsername.data || []), ...(byName.data || [])].forEach(profile => unique.set(profile.user_id, profile));
+    results.innerHTML = "";
+    const matches = [...unique.values()].slice(0, 12);
+    if (!matches.length) {
+        results.textContent = "No accounts found.";
         return;
     }
-
-    if (!links?.length) {
-        const emptyMessage = document.createElement("p");
-        emptyMessage.textContent = "No social links added yet.";
-        socialContainer.appendChild(emptyMessage);
-        return;
-    }
-
-    links.forEach(link => {
-        const anchor = document.createElement("a");
-        anchor.href = link.profile_url;
-        anchor.target = "_blank";
-        anchor.rel = "noopener";
-        anchor.textContent = link.platform_name;
-        socialContainer.appendChild(anchor);
+    matches.forEach(profile => {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "account-search-result";
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = profile.avatar_url || "";
+        img.style.display = profile.avatar_url ? "block" : "none";
+        const details = document.createElement("span");
+        const strong = document.createElement("strong");
+        strong.textContent = profile.display_name || "Eden Music Member";
+        const small = document.createElement("small");
+        small.textContent = (profile.username ? "@" + profile.username : "No username") + " · " + (profile.role === "developer" ? "Artist" : profile.role === "fan" ? "Fan" : "Member");
+        details.append(strong, small);
+        row.append(img, details);
+        row.addEventListener("click", () => loadPublicProfile(profile.user_id));
+        results.appendChild(row);
     });
 }
+function setupAccountSearch() {
+    const input = document.getElementById("account-search-input");
+    if (!input || input.dataset.bound === "true") return;
+    input.dataset.bound = "true";
+    input.addEventListener("input", () => {
+        clearTimeout(accountSearchTimer);
+        accountSearchTimer = setTimeout(searchAccounts, 250);
+    });
+}
+setupAccountSearch();
+
+window.loadDeveloperProfile = loadDeveloperProfile;
+window.saveDeveloperProfile = saveDeveloperProfile;
+window.addSocialLinkField = addSocialLinkField;
 
 window.loadDeveloperProfile = loadDeveloperProfile;
 window.saveDeveloperProfile = saveDeveloperProfile;
