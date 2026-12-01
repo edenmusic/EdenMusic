@@ -1525,40 +1525,59 @@ async function loadPublicProfile() {
     const developerAccess = document.getElementById("developer-access-section");
     const fanAccountProfile = document.getElementById("fan-account-profile-section");
     const fanAccessSection = document.querySelector(".fan-access-section");
+    const artistProfileHeader = document.getElementById("artist-public-profile-header");
+    const artistSocialSection = document.getElementById("artist-public-social-section");
+    const profileLogout = document.getElementById("profile-logout-button");
 
+    // Start with the public artist profile visible for guests.
+    if (artistProfileHeader) artistProfileHeader.style.display = "";
+    if (artistSocialSection) artistSocialSection.style.display = "";
     if (developerAccess) developerAccess.style.display = "none";
     if (fanAccountProfile) fanAccountProfile.style.display = "none";
     if (fanAccessSection) fanAccessSection.style.display = "block";
+    if (profileLogout) profileLogout.style.display = "none";
 
     const { data: { session } } = await supabase.auth.getSession();
+    let currentRole = null;
 
     if (session?.user) {
         const { data: currentProfile, error: currentProfileError } = await supabase
             .from("profiles")
-            .select("role, display_name")
+            .select("role, display_name, avatar_url")
             .eq("user_id", session.user.id)
             .maybeSingle();
 
-        if (!currentProfileError && ["developer", "fan"].includes(currentProfile?.role)) {
-            if (developerAccess) developerAccess.style.display = "block";
-            const profileLogout = document.getElementById("profile-logout-button");
-            if (profileLogout) profileLogout.style.display = "block";
-            if (fanAccessSection) fanAccessSection.style.display = "none";
-        }
+        if (!currentProfileError) currentRole = currentProfile?.role || null;
 
-        if (!currentProfileError && currentProfile?.role === "fan") {
+        if (currentRole === "developer") {
+            if (developerAccess) developerAccess.style.display = "block";
+            if (fanAccessSection) fanAccessSection.style.display = "none";
+            if (profileLogout) profileLogout.style.display = "block";
+        } else if (currentRole === "fan") {
+            if (artistProfileHeader) artistProfileHeader.style.display = "none";
+            if (artistSocialSection) artistSocialSection.style.display = "none";
             if (fanAccountProfile) fanAccountProfile.style.display = "block";
             if (fanAccessSection) fanAccessSection.style.display = "none";
+            if (profileLogout) profileLogout.style.display = "block";
 
             const fanName = document.getElementById("fan-profile-name");
             const fanEmail = document.getElementById("fan-profile-email");
+            const fanAvatar = document.getElementById("public-fan-profile-avatar");
+            const fanAvatarPlaceholder = document.getElementById("public-fan-profile-avatar-placeholder");
 
-            if (fanName) {
-                fanName.textContent = currentProfile.display_name || "Fan Account";
-            }
+            if (fanName) fanName.textContent = currentProfile.display_name || "Fan Account";
+            if (fanEmail) fanEmail.textContent = session.user.email || "";
 
-            if (fanEmail) {
-                fanEmail.textContent = session.user.email || "";
+            if (fanAvatar && fanAvatarPlaceholder) {
+                if (currentProfile.avatar_url) {
+                    fanAvatar.src = currentProfile.avatar_url;
+                    fanAvatar.style.display = "block";
+                    fanAvatarPlaceholder.style.display = "none";
+                } else {
+                    fanAvatar.removeAttribute("src");
+                    fanAvatar.style.display = "none";
+                    fanAvatarPlaceholder.style.display = "flex";
+                }
             }
         }
     }
@@ -1569,6 +1588,8 @@ async function loadPublicProfile() {
     const avatarPlaceholder = document.getElementById("public-profile-avatar-placeholder");
     const socialContainer = document.getElementById("public-social-links");
 
+    // The artist profile data is only displayed to guests and the artist account.
+    if (currentRole === "fan") return;
     if (!nameElement || !bioElement || !socialContainer) return;
 
     const { data: profile, error } = await supabase
@@ -1620,12 +1641,10 @@ async function loadPublicProfile() {
 
     links.forEach(link => {
         const anchor = document.createElement("a");
-
         anchor.href = link.profile_url;
         anchor.target = "_blank";
         anchor.rel = "noopener";
         anchor.textContent = link.platform_name;
-
         socialContainer.appendChild(anchor);
     });
 }
