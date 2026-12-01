@@ -58,6 +58,20 @@
 
     </section>
 
+    <!-- ================= HOME DISCOVERY ================= -->
+    <section id="home-discovery-section" class="section home-discovery-section">
+        <div class="section-heading">
+            <div>
+                <span class="eyebrow">EXPLORE EDEN MUSIC</span>
+                <h2>Discover</h2>
+            </div>
+        </div>
+        <label for="account-search-input">Search accounts, events, videos, music and posts</label>
+        <input id="account-search-input" type="search" placeholder="Search anything in Eden Music..." autocomplete="off">
+        <div id="account-search-results" class="account-search-results" aria-live="polite"></div>
+        <p class="discover-search-note">Posts will appear in search when a Posts feature is available.</p>
+    </section>
+
 
     <!-- ================= FEATURED MUSIC ================= -->
     <section class="section">
@@ -927,7 +941,6 @@
             <div id="public-profile-avatar-placeholder" class="profile-avatar">👤</div>
         </div>
 
-        <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
         <div id="profile-edit-panel" class="profile-edit-panel" style="display:none;">
             <div class="profile-edit-field">
                 <label for="profile-edit-username">Username</label>
@@ -952,28 +965,22 @@
         <h2 id="public-profile-name">Eden</h2>
         <p id="public-profile-username" class="account-profile-username"></p>
         <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
+        <p id="public-profile-role" class="account-profile-role"></p>
         <div id="profile-follow-summary" class="profile-follow-summary">
             <span><strong id="profile-followers-count">0</strong> followers</span>
             <span><strong id="profile-following-count">0</strong> following</span>
         </div>
-        <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
-        <button type="button" id="profile-back-to-own-button" class="secondary-btn" onclick="loadPublicProfile()" style="display:none;">Back to my profile</button>
-        <button type="button" id="profile-fan-vault-button" class="secondary-btn" onclick="openFanVault()" style="display:none;">🔐 Enter Fan Vault</button>
-        <p id="public-profile-role" class="account-profile-role"></p>
+        <div class="profile-action-row">
+            <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
+            <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
+        </div>
+        <button type="button" id="profile-back-to-own-button" class="secondary-btn profile-back-button" onclick="loadPublicProfile()" style="display:none;">Back to my profile</button>
     </div>
 
     <div id="artist-public-social-section" class="profile-section">
         <span class="eyebrow">SOCIAL LINKS</span>
         <h3>Stay connected</h3>
         <div id="public-social-links" class="social-stack"></div>
-    </div>
-
-    <div id="account-discovery-section" class="profile-section account-discovery-section">
-        <span class="eyebrow">DISCOVER</span>
-        <h3>Find Accounts</h3>
-        <label for="account-search-input">Search by username or display name</label>
-        <input id="account-search-input" type="search" placeholder="Search accounts..." autocomplete="off">
-        <div id="account-search-results" class="account-search-results" aria-live="polite"></div>
     </div>
 
     <div class="profile-section fan-access-section">
