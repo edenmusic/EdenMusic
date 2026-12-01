@@ -779,6 +779,22 @@
         <button type="button" class="text-btn fan-auth-secondary" onclick="showFanLogin()">← Back to Login</button>
     </div>
 
+    <div id="fan-password-recovery-panel" class="profile-section fan-auth-panel" style="display:none;">
+        <h3>SET NEW PASSWORD</h3>
+        <p class="fan-auth-description">Choose a new password for your Eden Music account.</p>
+        <div class="fan-form-field">
+            <label for="fan-new-password">New Password</label>
+            <input id="fan-new-password" type="password" placeholder="Enter new password" autocomplete="new-password">
+        </div>
+        <div class="fan-form-field">
+            <label for="fan-confirm-new-password">Confirm New Password</label>
+            <input id="fan-confirm-new-password" type="password" placeholder="Re-enter new password" autocomplete="new-password">
+        </div>
+        <button type="button" id="fan-save-password-button" class="primary-btn fan-auth-primary" onclick="saveFanNewPassword()">Save New Password</button>
+        <p id="fan-password-recovery-message" class="fan-auth-message" aria-live="polite"></p>
+        <button type="button" class="text-btn fan-auth-secondary" onclick="openFanAccountScreen()">Continue to Fan Account</button>
+    </div>
+
     <div id="fan-account-panel" class="profile-section" style="display:none;">
         <span class="eyebrow">FAN ACCOUNT</span>
 
