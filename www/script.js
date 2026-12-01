@@ -1774,7 +1774,6 @@ async function loadPublicProfile() {
             if (artistSocialSection) artistSocialSection.style.display = "none";
             if (fanAccountProfile) fanAccountProfile.style.display = "block";
             if (fanAccessSection) fanAccessSection.style.display = "none";
-            if (profileLogout) profileLogout.style.display = "block";
 
             const fanName = document.getElementById("fan-profile-name");
             const fanEmail = document.getElementById("fan-profile-email");
