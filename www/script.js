@@ -2201,25 +2201,64 @@ window.loadPublicReels = loadPublicReels;
 setupHomeTikTokReelViewer();
 
 
-function showFanRegister() {
-    const registerPanel = document.getElementById("fan-register-panel");
-    const loginPanel = document.getElementById("fan-login-panel");
-    const accountPanel = document.getElementById("fan-account-panel");
+function hideFanAuthPanels() {
+    ["fan-login-panel", "fan-register-panel", "fan-forgot-panel", "fan-account-panel"]
+        .forEach(id => {
+            const panel = document.getElementById(id);
+            if (panel) panel.style.display = "none";
+        });
+}
 
-    if (registerPanel) registerPanel.style.display = "block";
-    if (loginPanel) loginPanel.style.display = "none";
-    if (accountPanel) accountPanel.style.display = "none";
+function showFanRegister() {
+    hideFanAuthPanels();
+    document.getElementById("fan-register-panel").style.display = "block";
 }
 
 function showFanLogin() {
-    const registerPanel = document.getElementById("fan-register-panel");
-    const loginPanel = document.getElementById("fan-login-panel");
-    const accountPanel = document.getElementById("fan-account-panel");
-
-    if (registerPanel) registerPanel.style.display = "none";
-    if (loginPanel) loginPanel.style.display = "block";
-    if (accountPanel) accountPanel.style.display = "none";
+    hideFanAuthPanels();
+    document.getElementById("fan-login-panel").style.display = "block";
 }
+
+function showFanForgotPassword() {
+    hideFanAuthPanels();
+    document.getElementById("fan-forgot-panel").style.display = "block";
+}
+
+async function sendFanPasswordReset() {
+    const email = document.getElementById("fan-forgot-email")?.value.trim();
+    const message = document.getElementById("fan-forgot-message");
+    const button = document.getElementById("fan-reset-button");
+
+    if (!email) {
+        if (message) message.textContent = "Please enter your email address.";
+        return;
+    }
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Sending...";
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+    });
+
+    if (message) {
+        message.textContent = error
+            ? error.message
+            : "If an account exists for that email, a password-reset link has been sent.";
+    }
+
+    if (button) {
+        button.disabled = false;
+        button.textContent = "Send Reset Link";
+    }
+}
+
+window.showFanRegister = showFanRegister;
+window.showFanLogin = showFanLogin;
+window.showFanForgotPassword = showFanForgotPassword;
+window.sendFanPasswordReset = sendFanPasswordReset;
 
 async function registerFanAccount() {
     const nameInput = document.getElementById("fan-register-name");
@@ -2464,7 +2503,7 @@ async function loadFanAccount() {
     const { data: { session } } = await supabase.auth.getSession();
 
     if (!session?.user) {
-        showFanRegister();
+        showFanLogin();
         return;
     }
 
@@ -2480,7 +2519,7 @@ async function loadFanAccount() {
     }
 
     if (!profile || !["fan", "developer"].includes(profile.role)) {
-        showFanRegister();
+        showFanLogin();
         return;
     }
 
@@ -2694,6 +2733,7 @@ async function openFanAccountScreen() {
     screen.classList.add("active");
     screen.style.display = "block";
 
+    showFanLogin();
     await loadFanAccount();
 }
 

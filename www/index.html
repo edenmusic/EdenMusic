@@ -728,49 +728,59 @@
         <p>Create an account or sign in to access the Fan Vault.</p>
     </div>
 
-    <div id="fan-register-panel" class="profile-section">
+    
+
+
+    <div id="fan-register-panel" class="profile-section fan-auth-panel" style="display:none;">
         <span class="eyebrow">NEW HERE?</span>
         <h3>Create Account</h3>
-
-        <label for="fan-register-name">Display Name</label>
-        <input id="fan-register-name" type="text" placeholder="Your name" autocomplete="name">
-
-        <label for="fan-register-email">Email</label>
-        <input id="fan-register-email" type="email" placeholder="you@example.com" autocomplete="email">
-
-        <label for="fan-register-password">Password</label>
-        <input id="fan-register-password" type="password" placeholder="Create a password" autocomplete="new-password">
-
-        <button id="fan-register-button" class="primary-btn" onclick="registerFanAccount()">
-            Create Account
-        </button>
-
-        <p id="fan-register-message"></p>
-
-        <button type="button" class="text-btn" onclick="showFanLogin()">
-            Already have an account? Sign in
-        </button>
+        <p class="fan-auth-description">Join Eden Music and access the Fan Vault.</p>
+        <div class="fan-form-field">
+            <label for="fan-register-name">Display Name</label>
+            <input id="fan-register-name" type="text" placeholder="Your name" autocomplete="name">
+        </div>
+        <div class="fan-form-field">
+            <label for="fan-register-email">Email</label>
+            <input id="fan-register-email" type="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="fan-form-field">
+            <label for="fan-register-password">Password</label>
+            <input id="fan-register-password" type="password" placeholder="Create a password" autocomplete="new-password">
+        </div>
+        <button id="fan-register-button" class="primary-btn fan-auth-primary" onclick="registerFanAccount()">Create Account</button>
+        <p id="fan-register-message" class="fan-auth-message"></p>
+        <button type="button" class="text-btn fan-auth-secondary" onclick="showFanLogin()">Already have an account? Sign in</button>
     </div>
 
-    <div id="fan-login-panel" class="profile-section" style="display:none;">
+    <div id="fan-login-panel" class="profile-section fan-auth-panel">
         <span class="eyebrow">WELCOME BACK</span>
         <h3>Fan Login</h3>
+        <p class="fan-auth-description">Sign in to access the Fan Vault.</p>
+        <div class="fan-form-field">
+            <label for="fan-login-email">Email</label>
+            <input id="fan-login-email" type="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="fan-form-field">
+            <label for="fan-login-password">Password</label>
+            <input id="fan-login-password" type="password" placeholder="Your password" autocomplete="current-password">
+        </div>
+        <button type="button" class="text-btn fan-auth-link" onclick="showFanForgotPassword()">Forgot Password?</button>
+        <button id="fan-login-button" class="primary-btn fan-auth-primary" onclick="loginFanAccount()">Sign In</button>
+        <p id="fan-login-message" class="fan-auth-message"></p>
+        <button type="button" class="text-btn fan-auth-secondary" onclick="showFanRegister()">Need an account? Create one</button>
+    </div>
 
-        <label for="fan-login-email">Email</label>
-        <input id="fan-login-email" type="email" placeholder="you@example.com" autocomplete="email">
-
-        <label for="fan-login-password">Password</label>
-        <input id="fan-login-password" type="password" placeholder="Your password" autocomplete="current-password">
-
-        <button id="fan-login-button" class="primary-btn" onclick="loginFanAccount()">
-            Sign In
-        </button>
-
-        <p id="fan-login-message"></p>
-
-        <button type="button" class="text-btn" onclick="showFanRegister()">
-            Need an account? Create one
-        </button>
+    <div id="fan-forgot-panel" class="profile-section fan-auth-panel" style="display:none;">
+        <span class="eyebrow">ACCOUNT RECOVERY</span>
+        <h3>Reset Password</h3>
+        <p class="fan-auth-description">Enter your email and we'll send a password-reset link.</p>
+        <div class="fan-form-field">
+            <label for="fan-forgot-email">Email Address</label>
+            <input id="fan-forgot-email" type="email" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <button type="button" id="fan-reset-button" class="primary-btn fan-auth-primary" onclick="sendFanPasswordReset()">Send Reset Link</button>
+        <p id="fan-forgot-message" class="fan-auth-message"></p>
+        <button type="button" class="text-btn fan-auth-secondary" onclick="showFanLogin()">← Back to Login</button>
     </div>
 
     <div id="fan-account-panel" class="profile-section" style="display:none;">
