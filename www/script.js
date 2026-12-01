@@ -1521,6 +1521,100 @@ async function saveDeveloperProfile() {
     }
 }
 
+
+async function renderEdenAccountCentre(activeUserId = null) {
+    const section = document.getElementById("account-centre-section");
+    const list = document.getElementById("account-centre-list");
+    if (!section || !list) return;
+    section.style.display = activeUserId ? "block" : "none";
+    list.replaceChildren();
+    if (!activeUserId) return;
+
+    const accounts = window.getSavedEdenAccounts?.() || [];
+    for (const account of accounts) {
+        const row = document.createElement("div");
+        row.className = "account-centre-row";
+        const details = document.createElement("div");
+        details.className = "account-centre-details";
+        const name = document.createElement("strong");
+        name.textContent = account.display_name || account.email || "Eden Music Account";
+        const meta = document.createElement("small");
+        const roleLabel = account.role === "developer" ? "Artist account" : account.role === "fan" ? "Fan account" : "Eden Music account";
+        meta.textContent = (account.email || "") + " · " + roleLabel;
+        details.append(name, meta);
+        row.appendChild(details);
+
+        if (account.user_id === activeUserId) {
+            const active = document.createElement("span");
+            active.className = "account-centre-active";
+            active.textContent = "Active";
+            row.appendChild(active);
+        } else {
+            const actions = document.createElement("div");
+            actions.className = "account-centre-actions";
+            const switchButton = document.createElement("button");
+            switchButton.type = "button";
+            switchButton.className = "secondary-btn";
+            switchButton.textContent = "Switch";
+            switchButton.addEventListener("click", async () => {
+                switchButton.disabled = true;
+                switchButton.textContent = "Switching...";
+                const result = await window.switchSavedEdenAccount(account.user_id);
+                if (result?.error) {
+                    const message = document.getElementById("account-centre-message");
+                    if (message) message.textContent = result.error.message;
+                    switchButton.disabled = false;
+                    switchButton.textContent = "Switch";
+                    return;
+                }
+                await loadPublicProfile();
+                if (typeof checkDeveloperSession === "function") await checkDeveloperSession();
+            });
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "text-btn";
+            removeButton.textContent = "Remove";
+            removeButton.addEventListener("click", () => {
+                const result = window.removeSavedEdenAccount(account.user_id);
+                const message = document.getElementById("account-centre-message");
+                if (message) message.textContent = result?.error?.message || "Account removed from this device.";
+                renderEdenAccountCentre(activeUserId);
+            });
+            actions.append(switchButton, removeButton);
+            row.appendChild(actions);
+        }
+        list.appendChild(row);
+    }
+}
+
+async function addAnotherAccount(role) {
+    const message = document.getElementById("account-centre-message");
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) await window.saveEdenAccount?.(session.user);
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+        if (message) message.textContent = error.message;
+        return;
+    }
+
+    if (role === "fan") {
+        await openFanAccountScreen();
+        showFanLogin();
+        return;
+    }
+
+    const dashboard = document.getElementById("artist-dashboard");
+    const loginPanel = document.getElementById("developer-login");
+    const header = document.getElementById("developer-dashboard-header");
+    const controls = document.getElementById("developer-controls");
+    if (dashboard) dashboard.style.display = "block";
+    if (loginPanel) loginPanel.style.display = "block";
+    if (header) header.style.display = "none";
+    if (controls) controls.style.display = "none";
+}
+
+window.addAnotherAccount = addAnotherAccount;
+
 async function loadPublicProfile() {
     const developerAccess = document.getElementById("developer-access-section");
     const fanAccountProfile = document.getElementById("fan-account-profile-section");
@@ -1547,7 +1641,11 @@ async function loadPublicProfile() {
             .eq("user_id", session.user.id)
             .maybeSingle();
 
-        if (!currentProfileError) currentRole = currentProfile?.role || null;
+        if (!currentProfileError) {
+            currentRole = currentProfile?.role || null;
+            await window.saveEdenAccount?.(session.user, currentProfile);
+        }
+        await renderEdenAccountCentre(session.user.id);
 
         if (currentRole === "developer") {
             if (developerAccess) developerAccess.style.display = "block";
@@ -1581,6 +1679,8 @@ async function loadPublicProfile() {
             }
         }
     }
+
+    if (!session?.user) await renderEdenAccountCentre(null);
 
     const nameElement = document.getElementById("public-profile-name");
     const bioElement = document.getElementById("public-profile-bio");
