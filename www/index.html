@@ -921,52 +921,60 @@
             <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out</button>
         </div>
     </div>
-    <div id="artist-public-profile-header" class="profile-header-card">
-
+    <div id="artist-public-profile-header" class="profile-header-card account-profile-header">
         <div class="profile-avatar-wrapper">
-            <img
-                id="public-profile-avatar"
-                class="profile-avatar-image"
-                src=""
-                alt="Eden profile picture"
-            >
-            <div
-                id="public-profile-avatar-placeholder"
-                class="profile-avatar"
-            >
-                ✨
+            <img id="public-profile-avatar" class="profile-avatar-image" src="" alt="Account profile picture">
+            <div id="public-profile-avatar-placeholder" class="profile-avatar">👤</div>
+        </div>
+
+        <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
+        <div id="profile-edit-panel" class="profile-edit-panel" style="display:none;">
+            <div class="profile-edit-field">
+                <label for="profile-edit-username">Username</label>
+                <input id="profile-edit-username" type="text" maxlength="24" autocomplete="username" placeholder="Choose a username">
             </div>
+            <div class="profile-edit-field">
+                <label for="profile-edit-display-name">Display Name</label>
+                <input id="profile-edit-display-name" type="text" maxlength="60" placeholder="Your display name">
+            </div>
+            <div class="profile-edit-field">
+                <label for="profile-edit-bio">Bio</label>
+                <textarea id="profile-edit-bio" rows="4" maxlength="300" placeholder="Tell people a little about yourself"></textarea>
+            </div>
+            <div class="profile-edit-field">
+                <label for="profile-edit-avatar">Profile Picture</label>
+                <input id="profile-edit-avatar" type="file" accept="image/*">
+            </div>
+            <button type="button" id="profile-edit-save" class="primary-btn" onclick="saveAccountProfile()">Save Changes</button>
+            <p id="profile-edit-message" aria-live="polite"></p>
         </div>
 
         <h2 id="public-profile-name">Eden</h2>
+        <p id="public-profile-username" class="account-profile-username"></p>
         <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
+        <div id="profile-follow-summary" class="profile-follow-summary">
+            <span><strong id="profile-followers-count">0</strong> followers</span>
+            <span><strong id="profile-following-count">0</strong> following</span>
+        </div>
+        <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
+        <button type="button" id="profile-back-to-own-button" class="secondary-btn" onclick="loadPublicProfile()" style="display:none;">Back to my profile</button>
+        <button type="button" id="profile-fan-vault-button" class="secondary-btn" onclick="openFanVault()" style="display:none;">🔐 Enter Fan Vault</button>
+        <p id="public-profile-role" class="account-profile-role"></p>
     </div>
 
     <div id="artist-public-social-section" class="profile-section">
-        <span class="eyebrow">FOLLOW EDEN</span>
+        <span class="eyebrow">SOCIAL LINKS</span>
         <h3>Stay connected</h3>
-
         <div id="public-social-links" class="social-stack"></div>
     </div>
 
-    <div id="fan-account-profile-section" class="profile-section fan-account-profile-section" style="display:none;">
-        <span class="eyebrow">MY ACCOUNT</span>
-
-        <div class="fan-avatar-editor">
-            <img id="public-fan-profile-avatar" class="profile-avatar-image" src="" alt="Fan profile picture" style="display:none;">
-            <div id="public-fan-profile-avatar-placeholder" class="profile-avatar">👤</div>
-            <label class="secondary-btn" for="public-fan-avatar-file">Change Profile Picture</label>
-            <input id="public-fan-avatar-file" type="file" accept="image/*" style="display:none;">
-        </div>
-
-        <h3 id="fan-profile-name">Fan Account</h3>
-        <p id="fan-profile-email"></p>
-        <p id="fan-profile-role">Fan account</p>
-        <p id="public-fan-profile-message"></p>
-
-        <button class="primary-btn" onclick="openFanVault()">🔐 Enter Fan Vault</button>
+    <div id="account-discovery-section" class="profile-section account-discovery-section">
+        <span class="eyebrow">DISCOVER</span>
+        <h3>Find Accounts</h3>
+        <label for="account-search-input">Search by username or display name</label>
+        <input id="account-search-input" type="search" placeholder="Search accounts..." autocomplete="off">
+        <div id="account-search-results" class="account-search-results" aria-live="polite"></div>
     </div>
-
 
     <div class="profile-section fan-access-section">
         <span class="eyebrow">FAN ACCOUNT</span>
