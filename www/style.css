@@ -3150,3 +3150,60 @@ body.eden-live-body #eden-artist-live-exit {
         padding: 22px 18px;
     }
 }
+
+
+/* Account Centre */
+.account-centre-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 16px 0;
+}
+.account-centre-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 14px;
+    background: rgba(255,255,255,0.035);
+}
+.account-centre-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+.account-centre-details strong {
+    overflow-wrap: anywhere;
+}
+.account-centre-details small {
+    color: var(--muted-text, #aaa);
+    overflow-wrap: anywhere;
+}
+.account-centre-actions,
+.account-centre-add-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.account-centre-active {
+    flex: 0 0 auto;
+    color: #c8a7ff;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+.account-centre-add-actions {
+    margin-top: 12px;
+}
+#account-centre-message {
+    margin-top: 10px;
+}
+@media (max-width: 480px) {
+    .account-centre-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
