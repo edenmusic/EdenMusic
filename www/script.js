@@ -1663,9 +1663,11 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     const role = activeRole || activeAccount?.role || null;
     if (role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (role === "developer") {
+    if (role === "developer" || role === "user") {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
-        if (artistDashboardButton) artistDashboardButton.style.display = "block";
+    }
+    if (role === "developer" && artistDashboardButton) {
+        artistDashboardButton.style.display = "block";
     }
 
     const accounts = window.getSavedEdenAccounts?.() || [];
