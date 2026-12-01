@@ -905,8 +905,7 @@
         <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
             <div class="profile-more-options-heading">MORE OPTIONS</div>
             <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openDeveloperDashboard()" style="display:none;">Artist Dashboard</button>
-            <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out of Fan Account</button>
-            <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out of Artist Account</button>
+            <button type="button" id="account-centre-toggle" class="secondary-btn profile-menu-logout account-centre-toggle" onclick="toggleAccountCentre()">Account Centre <span aria-hidden="true">⌄</span></button>
             <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
                 <span class="eyebrow">ACCOUNT CENTRE</span>
                 <h3>Your Accounts</h3>
@@ -918,6 +917,8 @@
                 </div>
                 <p id="account-centre-message" aria-live="polite"></p>
             </div>
+            <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out</button>
+            <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out</button>
         </div>
     </div>
     <div id="artist-public-profile-header" class="profile-header-card">
