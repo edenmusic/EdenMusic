@@ -1817,6 +1817,7 @@ async function loadPublicProfile(targetUserId = null) {
 
     activeViewedProfileId = profile.user_id;
     const isOwnProfile = !!session?.user && profile.user_id === session.user.id;
+    const canFollowViewedProfile = !!session?.user && !!targetUserId && !isOwnProfile;
     const name = document.getElementById("public-profile-name");
     const username = document.getElementById("public-profile-username");
     const bio = document.getElementById("public-profile-bio");
@@ -1844,7 +1845,7 @@ async function loadPublicProfile(targetUserId = null) {
     if (editToggle) editToggle.style.display = isOwnProfile ? "inline-flex" : "none";
     if (editPanel) editPanel.style.display = "none";
     if (editToggle) editToggle.setAttribute("aria-expanded", "false");
-    if (followButton) followButton.style.display = session?.user && !isOwnProfile ? "inline-flex" : "none";
+    if (followButton) followButton.style.display = canFollowViewedProfile ? "inline-flex" : "none";
     if (backButton) backButton.style.display = targetUserId && !isOwnProfile ? "inline-flex" : "none";
 
     if (isOwnProfile) {
@@ -1867,7 +1868,7 @@ async function loadPublicProfile(targetUserId = null) {
     if (followersCount) followersCount.textContent = String(followers.count || 0);
     if (followingCount) followingCount.textContent = String(following.count || 0);
 
-    if (followButton && session?.user && !isOwnProfile) {
+    if (followButton && canFollowViewedProfile) {
         const { data: existingFollow } = await supabase.from("account_follows")
             .select("id").eq("follower_id", session.user.id).eq("following_id", profile.user_id).maybeSingle();
         followButton.textContent = existingFollow ? "Following" : "Follow";
