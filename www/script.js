@@ -1632,7 +1632,7 @@ document.addEventListener("keydown", event => {
 
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
-async function renderEdenAccountCentre(activeUserId = null) {
+async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
@@ -1646,8 +1646,9 @@ async function renderEdenAccountCentre(activeUserId = null) {
     if (artistLogoutButton) artistLogoutButton.style.display = "none";
     if (!activeUserId) return;
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
-    if (activeAccount?.role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (activeAccount?.role === "developer") {
+    const role = activeRole || activeAccount?.role || null;
+    if (role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
+    if (role === "developer") {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
         if (artistDashboardButton) artistDashboardButton.style.display = "block";
     }
@@ -1767,7 +1768,7 @@ async function loadPublicProfile() {
             currentRole = currentProfile?.role || null;
             await window.saveEdenAccount?.(session.user, currentProfile);
         }
-        await renderEdenAccountCentre(session.user.id);
+        await renderEdenAccountCentre(session.user.id, currentRole);
 
         if (currentRole === "developer") {
             if (fanAccessSection) fanAccessSection.style.display = "none";
