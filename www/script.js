@@ -133,6 +133,7 @@ async function checkDeveloperSession() {
     const dashboardHeader = document.getElementById("developer-dashboard-header");
     const controls = document.getElementById("developer-controls");
 
+    document.getElementById("artist-dashboard")?.classList.remove("login-required");
     if (loginPanel) loginPanel.style.display = "none";
     if (dashboardHeader) dashboardHeader.style.display = "block";
     if (controls) controls.style.display = "flex";
@@ -385,6 +386,7 @@ async function developerLogin() {
 
     if (message) message.textContent = `Welcome, ${profile.display_name || "Developer"}.`;
 
+    document.getElementById("artist-dashboard")?.classList.remove("login-required");
     document.getElementById("developer-login").style.display = "none";
     document.getElementById("developer-dashboard-header").style.display = "block";
     document.getElementById("developer-controls").style.display = "flex";
@@ -1613,7 +1615,10 @@ async function addAnotherAccount(role) {
     const loginPanel = document.getElementById("developer-login");
     const header = document.getElementById("developer-dashboard-header");
     const controls = document.getElementById("developer-controls");
-    if (dashboard) dashboard.style.display = "block";
+    if (dashboard) {
+        dashboard.classList.add("login-required");
+        dashboard.style.display = "block";
+    }
     if (loginPanel) loginPanel.style.display = "block";
     if (header) header.style.display = "none";
     if (controls) controls.style.display = "none";
