@@ -3228,3 +3228,52 @@ body.eden-live-body #eden-artist-live-exit {
         flex-direction: column;
     }
 }
+
+
+/* Profile more-options menu */
+#profile-screen {
+    position: fixed;
+}
+.profile-more-options {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 120;
+}
+.profile-more-options-button {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    color: #fff;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    font-size: 27px;
+    line-height: 1;
+}
+.profile-more-options-menu {
+    position: absolute;
+    top: 50px;
+    right: 0;
+    width: min(340px, calc(100vw - 32px));
+    max-height: min(72vh, 620px);
+    overflow-y: auto;
+    padding: 16px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    background: #17131f;
+    box-shadow: 0 14px 38px rgba(0,0,0,0.48);
+}
+.profile-more-options-heading {
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+.profile-more-options-menu .account-centre-section {
+    margin-top: 0;
+}
+.profile-more-options-menu .account-centre-row {
+    align-items: flex-start;
+    flex-direction: column;
+}
