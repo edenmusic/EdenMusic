@@ -1620,6 +1620,16 @@ function toggleProfileMoreOptions(forceOpen) {
     menu.style.display = shouldOpen ? "block" : "none";
     button.setAttribute("aria-expanded", String(shouldOpen));
 }
+
+function closeProfileMoreOptionsOnOutsideClick(event) {
+    const wrapper = document.querySelector(".profile-more-options");
+    if (wrapper && !wrapper.contains(event.target)) toggleProfileMoreOptions(false);
+}
+document.addEventListener("click", closeProfileMoreOptionsOnOutsideClick);
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") toggleProfileMoreOptions(false);
+});
+
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
 async function renderEdenAccountCentre(activeUserId = null) {
@@ -1628,7 +1638,14 @@ async function renderEdenAccountCentre(activeUserId = null) {
     if (!section || !list) return;
     section.style.display = activeUserId ? "block" : "none";
     list.replaceChildren();
+    const fanLogoutButton = document.getElementById("profile-fan-logout-button");
+    const artistLogoutButton = document.getElementById("profile-artist-logout-button");
+    if (fanLogoutButton) fanLogoutButton.style.display = "none";
+    if (artistLogoutButton) artistLogoutButton.style.display = "none";
     if (!activeUserId) return;
+    const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
+    if (activeAccount?.role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
+    if (activeAccount?.role === "developer" && artistLogoutButton) artistLogoutButton.style.display = "block";
 
     const accounts = window.getSavedEdenAccounts?.() || [];
     for (const account of accounts) {
