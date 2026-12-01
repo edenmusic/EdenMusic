@@ -913,6 +913,19 @@ button {
     display: flex !important;
 }
 
+.artist-auth-card {
+    max-width: 480px;
+    margin: 32px auto;
+}
+
+.artist-auth-panel {
+    display: block;
+}
+
+.artist-auth-panel h3 {
+    margin: 0 0 12px;
+}
+
 /* ================= DEVELOPER RELEASE LIBRARY ================= */
 
 .developer-release-list {
