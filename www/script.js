@@ -1632,11 +1632,26 @@ document.addEventListener("keydown", event => {
 
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
+function toggleAccountCentre(forceOpen) {
+    const section = document.getElementById("account-centre-section");
+    const button = document.getElementById("account-centre-toggle");
+    if (!section || !button) return;
+    const open = typeof forceOpen === "boolean" ? forceOpen : section.style.display === "none";
+    section.style.display = open ? "block" : "none";
+    button.setAttribute("aria-expanded", String(open));
+}
+window.toggleAccountCentre = toggleAccountCentre;
+
 async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
-    section.style.display = activeUserId ? "block" : "none";
+    section.style.display = "none";
+    const accountCentreToggle = document.getElementById("account-centre-toggle");
+    if (accountCentreToggle) {
+        accountCentreToggle.style.display = activeUserId ? "block" : "none";
+        accountCentreToggle.setAttribute("aria-expanded", "false");
+    }
     list.replaceChildren();
     const fanLogoutButton = document.getElementById("profile-fan-logout-button");
     const artistLogoutButton = document.getElementById("profile-artist-logout-button");
