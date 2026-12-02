@@ -1891,7 +1891,7 @@ async function loadPublicProfile(targetUserId = null) {
     if (followButton && canFollowViewedProfile) {
         const { data: existingFollow } = await supabase.from("account_follows")
             .select("id").eq("follower_id", session.user.id).eq("following_id", profile.user_id).maybeSingle();
-        followButton.textContent = existingFollow ? "Following" : "Follow";
+        followButton.textContent = existingFollow ? "Unfollow" : "Follow";
         followButton.classList.toggle("is-following", !!existingFollow);
     }
 
