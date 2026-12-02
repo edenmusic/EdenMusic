@@ -7,7 +7,7 @@ const EDEN_ACCOUNTS_KEY = "edenmusic-account-centre";
 const EDEN_ACCOUNT_SESSION_PREFIX = "edenmusic-account-session-";
 const EDEN_ACTIVE_ACCOUNT_KEY = "edenmusic-active-account";
 const EDEN_STORAGE_MAP_KEY = "edenmusic-account-storage-map";
-let supabase;
+export let supabase;
 const accountClients = new Map();
 const authSubscribers = new Set();
 let lastAuthEvent = null;
