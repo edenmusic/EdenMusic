@@ -7,12 +7,11 @@ const EDEN_ACCOUNTS_KEY = "edenmusic-account-centre";
 const EDEN_ACCOUNT_SESSION_PREFIX = "edenmusic-account-session-";
 const EDEN_ACTIVE_ACCOUNT_KEY = "edenmusic-active-account";
 const EDEN_STORAGE_MAP_KEY = "edenmusic-account-storage-map";
-const LEGACY_STORAGE_KEY = "sb-kokjxhgnguskgioeqhul-auth-token";
-
 let supabase;
 const accountClients = new Map();
 const authSubscribers = new Set();
 let activeStorageKey = null;
+let visibilityHandlerInstalled = false;
 
 function readJson(key, fallback) {
     try {
@@ -85,7 +84,16 @@ function activateClient(client, storageKey, userId = null) {
     supabase = client;
     activeStorageKey = storageKey;
     window.supabase = client;
-    client.auth.startAutoRefresh();
+    if (!visibilityHandlerInstalled) {
+        document.addEventListener("visibilitychange", () => {
+            if (!supabase) return;
+            if (document.visibilityState === "visible") supabase.auth.startAutoRefresh();
+            else supabase.auth.stopAutoRefresh();
+        });
+        visibilityHandlerInstalled = true;
+    }
+    if (document.visibilityState === "visible") client.auth.startAutoRefresh();
+    else client.auth.stopAutoRefresh();
     if (userId) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
 }
 
@@ -174,10 +182,27 @@ export async function switchSavedEdenAccount(userId) {
         writeStorageMap(updatedMap);
     }
 
-    const { data: { session }, error } = await targetClient.auth.getSession();
+    let { data: { session }, error } = await targetClient.auth.getSession();
+    if (error) return { error };
+    if (!session?.user?.id) {
+        const legacyText = localStorage.getItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
+        if (legacyText) {
+            try {
+                const legacySession = JSON.parse(legacyText);
+                const migration = await targetClient.auth.setSession({
+                    access_token: legacySession.access_token,
+                    refresh_token: legacySession.refresh_token
+                });
+                if (migration.error) throw migration.error;
+                ({ data: { session }, error } = await targetClient.auth.getSession());
+            } catch (migrationError) {
+                return { error: new Error("The older saved session for this account could not be migrated. Its refresh token may already have been used.") };
+            }
+        }
+    }
     if (error) return { error };
     if (!session?.user?.id || session.user.id !== userId) {
-        return { error: new Error("This account's saved session is unavailable. Sign in to this account to restore it.") };
+        return { error: new Error("This account's independent session is unavailable. Its older saved session may have expired.") };
     }
 
     activateClient(targetClient, storageKey, userId);
@@ -241,8 +266,18 @@ if (legacySession?.user?.id) {
     if (error) {
         // Keep the original client active rather than risking a forced sign-out.
         supabase = legacyClient;
-        activeStorageKey = LEGACY_STORAGE_KEY;
         window.supabase = supabase;
+        legacyClient.auth.onAuthStateChange((event, session) => {
+            if (session?.user) {
+                storeEdenSession(session);
+                Promise.resolve().then(() => saveEdenAccount(session.user));
+            }
+            for (const callback of authSubscribers) {
+                try { callback(event, session); }
+                catch (callbackError) { console.error("Eden auth subscriber error:", callbackError); }
+            }
+        });
+        if (document.visibilityState === "visible") legacyClient.auth.startAutoRefresh();
         console.warn("Eden account session migration deferred:", error.message);
     } else {
         const map = readStorageMap();
@@ -250,6 +285,7 @@ if (legacySession?.user?.id) {
         writeStorageMap(map);
         activateClient(client, storageKey, userId);
         localStorage.removeItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
+        await saveEdenAccount(legacySession.user);
         await legacyClient.auth.signOut({ scope: "local" });
     }
 } else {
