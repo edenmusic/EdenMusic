@@ -59,7 +59,7 @@ function createAccountClient(storageKey) {
             const map = readStorageMap();
             map[session.user.id] = storageKey;
             writeStorageMap(map);
-            storeEdenSession(session);
+            storeEdenSession(session, client === supabase);
             if (client === supabase) {
                 Promise.resolve().then(() => saveEdenAccount(session.user));
             }
@@ -103,7 +103,7 @@ function activateClient(client, storageKey, userId = null) {
     if (userId) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
 }
 
-function storeEdenSession(session) {
+function storeEdenSession(session, makeActive = true) {
     if (!session?.user?.id) return;
     const user = session.user;
     const accounts = readEdenAccounts();
@@ -121,7 +121,7 @@ function storeEdenSession(session) {
     if (existing >= 0) accounts[existing] = entry;
     else accounts.push(entry);
     writeEdenAccounts(accounts);
-    localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, user.id);
+    if (makeActive) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, user.id);
 }
 
 export function onEdenAuthStateChange(callback) {
