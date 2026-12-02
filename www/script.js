@@ -2018,98 +2018,188 @@ async function toggleAccountFollow() {
 }
 window.toggleAccountFollow = toggleAccountFollow;
 
+let globalSearchTimer = null;
+let globalSearchRequest = 0;
+
+function openGlobalSearch() {
+    const screen = document.getElementById("global-search-screen");
+    const input = document.getElementById("global-search-input");
+    if (!screen || !input) return;
+    screen.classList.add("active");
+    screen.setAttribute("aria-hidden", "false");
+    document.body.classList.add("global-search-open");
+    setTimeout(() => input.focus(), 30);
+}
+
+function closeGlobalSearch() {
+    const screen = document.getElementById("global-search-screen");
+    if (!screen) return;
+    screen.classList.remove("active");
+    screen.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("global-search-open");
+}
+
+function clearGlobalSearch() {
+    const input = document.getElementById("global-search-input");
+    if (input) {
+        input.value = "";
+        input.focus();
+    }
+    const results = document.getElementById("global-search-results");
+    if (results) results.innerHTML = '<p class="global-search-hint">Search for people, videos or songs.</p>';
+}
+
+function appendGlobalSearchResult(container, { type, title, subtitle, image, action }) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "global-search-result";
+    if (image) {
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = image;
+        row.appendChild(img);
+    } else {
+        const icon = document.createElement("span");
+        icon.className = "global-search-result-icon";
+        icon.textContent = type === "Account" ? "👤" : type === "Song" ? "♫" : "▶";
+        row.appendChild(icon);
+    }
+    const details = document.createElement("span");
+    details.className = "global-search-result-details";
+    const name = document.createElement("strong");
+    name.textContent = title || "Untitled";
+    const meta = document.createElement("small");
+    meta.textContent = type + " · " + (subtitle || "");
+    details.append(name, meta);
+    row.appendChild(details);
+    row.addEventListener("click", action);
+    container.appendChild(row);
+}
+
 async function searchAccounts() {
-    const input = document.getElementById("account-search-input");
-    const results = document.getElementById("account-search-results");
+    const input = document.getElementById("global-search-input");
+    const results = document.getElementById("global-search-results");
     if (!input || !results) return;
     const query = input.value.trim().replace(/[%,_]/g, "");
+    const requestId = ++globalSearchRequest;
     if (query.length < 2) {
-        results.textContent = query ? "Enter at least 2 characters." : "";
+        results.innerHTML = query
+            ? '<p class="global-search-hint">Enter at least 2 characters.</p>'
+            : '<p class="global-search-hint">Search for people, videos or songs.</p>';
         return;
     }
 
-    results.textContent = "Searching Eden Music...";
+    results.innerHTML = '<p class="global-search-hint">Searching Eden Music...</p>';
     const pattern = "%" + query + "%";
-    const [profiles, events, vaultVideos, linkedVideos, songs] = await Promise.all([
+    const [profiles, vaultVideos, linkedVideos, songs] = await Promise.all([
         supabase.from("profiles").select("user_id, username, display_name, avatar_url, role")
-            .or("username.ilike." + pattern + ",display_name.ilike." + pattern).limit(8),
-        supabase.from("upcoming_events").select("id, title, description, event_date, venue, city, country")
-            .or("title.ilike." + pattern + ",description.ilike." + pattern + ",venue.ilike." + pattern + ",city.ilike." + pattern + ",country.ilike." + pattern)
-            .order("event_date", { ascending: true }).limit(8),
-        supabase.from("fun_vault_videos").select("id, title, description, thumbnail_url, created_at")
-            .eq("is_published", true).or("title.ilike." + pattern + ",description.ilike." + pattern).limit(8),
-        supabase.from("linked_account_content").select("id, title, description, thumbnail_url, created_at, destination")
+            .or("username.ilike." + pattern + ",display_name.ilike." + pattern).limit(10),
+        supabase.from("fun_vault_videos").select("id, title, description, video_url, thumbnail_url, created_at")
+            .eq("is_published", true).or("title.ilike." + pattern + ",description.ilike." + pattern).limit(10),
+        supabase.from("linked_account_content").select("id, title, description, video_url, thumbnail_url, created_at, destination")
             .eq("status", "approved").in("destination", ["home", "both"])
-            .or("title.ilike." + pattern + ",description.ilike." + pattern).limit(8),
+            .or("title.ilike." + pattern + ",description.ilike." + pattern).limit(10),
         supabase.from("song").select("id, title, artist, cover_url")
-            .or("title.ilike." + pattern + ",artist.ilike." + pattern).limit(8)
+            .or("title.ilike." + pattern + ",artist.ilike." + pattern).limit(10)
     ]);
+    if (requestId !== globalSearchRequest) return;
 
-    const failed = [profiles, events, vaultVideos, linkedVideos, songs].find(result => result.error);
+    const failed = [profiles, vaultVideos, linkedVideos, songs].find(result => result.error);
     if (failed) {
         console.error("Global search error:", failed.error);
-        results.textContent = "Search is temporarily unavailable. Please try again.";
+        results.innerHTML = '<p class="global-search-hint">Search is temporarily unavailable. Please try again.</p>';
         return;
     }
 
-    const matches = [
-        ...(profiles.data || []).map(item => ({ type: "Account", title: item.display_name || "Eden Music Member",
-            subtitle: (item.username ? "@" + item.username : "No username") + " · " +
-                (item.role === "developer" ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
-            image: item.avatar_url, action: () => {
-                openProfileScreen().then(() => loadPublicProfile(item.user_id));
-            }})),
-        ...(events.data || []).map(item => ({ type: "Event", title: item.title || "Upcoming event",
-            subtitle: [item.venue, item.city, item.country, item.event_date ? new Date(item.event_date).toLocaleDateString() : ""].filter(Boolean).join(" · "),
-            action: () => document.getElementById("home-upcoming-events")?.scrollIntoView({ behavior: "smooth", block: "center" }) })),
-        ...(vaultVideos.data || []).map(item => ({ type: "Video · Fan Vault", title: item.title || "Untitled video",
-            subtitle: item.description || "Exclusive video", image: item.thumbnail_url,
-            action: () => openFanVault() })),
-        ...(linkedVideos.data || []).map(item => ({ type: "Video", title: item.title || "Untitled video",
-            subtitle: item.description || "Published video", image: item.thumbnail_url,
-            action: () => document.getElementById("public-reels-container")?.scrollIntoView({ behavior: "smooth", block: "center" }) })),
-        ...(songs.data || []).map(item => ({ type: "Music", title: item.title || "Untitled track",
-            subtitle: item.artist || "Eden Music", image: item.cover_url,
-            action: () => document.querySelector(".featured-song")?.scrollIntoView({ behavior: "smooth", block: "center" }) }))
-    ];
+    const matches = [];
+    (profiles.data || []).forEach(item => matches.push({
+        type: "Account",
+        title: item.display_name || "Eden Music Member",
+        subtitle: (item.username ? "@" + item.username : "No username") + " · " +
+            (item.role === "developer" ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
+        image: item.avatar_url,
+        action: async () => {
+            closeGlobalSearch();
+            await openProfileScreen();
+            await loadPublicProfile(item.user_id);
+        }
+    }));
+
+    const videos = [
+        ...(vaultVideos.data || []).map(item => ({ ...item, sourceLabel: "Fan Vault" })),
+        ...(linkedVideos.data || []).map(item => ({ ...item, sourceLabel: "Video" }))
+    ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    videos.forEach(item => matches.push({
+        type: item.sourceLabel,
+        title: item.title || "Untitled video",
+        subtitle: item.description || "Watch video",
+        image: item.thumbnail_url,
+        action: () => {
+            const card = document.createElement("article");
+            card.className = "reel-card";
+            card.id = "fun-vault-video-" + item.id;
+            const video = document.createElement("video");
+            video.className = "public-reel-video";
+            video.playsInline = true;
+            video.preload = "auto";
+            video.src = item.video_url;
+            if (item.thumbnail_url) video.poster = item.thumbnail_url;
+            const overlay = document.createElement("div");
+            overlay.className = "reel-overlay";
+            const label = document.createElement("span");
+            label.textContent = item.sourceLabel.toUpperCase();
+            const heading = document.createElement("h3");
+            heading.textContent = item.title || "Untitled video";
+            const description = document.createElement("p");
+            description.textContent = item.description || "";
+            overlay.append(label, heading, description);
+            card.append(video, overlay);
+            document.body.appendChild(card);
+            closeGlobalSearch();
+            openTikTokReel(video);
+            const viewer = document.getElementById("tiktok-reel-viewer");
+            if (viewer) viewer.dataset.searchTemporaryCard = card.id;
+        }
+    }));
+
+    (songs.data || []).forEach(item => matches.push({
+        type: "Song",
+        title: item.title || "Untitled song",
+        subtitle: item.artist || "Eden",
+        image: item.cover_url,
+        action: () => {
+            closeGlobalSearch();
+            playSong(item.id);
+        }
+    }));
 
     results.innerHTML = "";
     if (!matches.length) {
-        results.textContent = "No matching accounts, events, videos or music found.";
+        results.innerHTML = '<p class="global-search-hint">No matching accounts, videos or songs found.</p>';
         return;
     }
-
-    matches.slice(0, 25).forEach(match => {
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = "account-search-result";
-        if (match.image) {
-            const img = document.createElement("img");
-            img.alt = "";
-            img.src = match.image;
-            row.appendChild(img);
-        }
-        const details = document.createElement("span");
-        const strong = document.createElement("strong");
-        strong.textContent = match.title;
-        const small = document.createElement("small");
-        small.textContent = match.type + " · " + match.subtitle;
-        details.append(strong, small);
-        row.appendChild(details);
-        row.addEventListener("click", match.action);
-        results.appendChild(row);
-    });
+    matches.slice(0, 30).forEach(match => appendGlobalSearchResult(results, match));
 }
+
 function setupAccountSearch() {
-    const input = document.getElementById("account-search-input");
-    if (!input || input.dataset.bound === "true") return;
+    const trigger = document.getElementById("account-search-input");
+    const input = document.getElementById("global-search-input");
+    if (!trigger || !input || input.dataset.bound === "true") return;
     input.dataset.bound = "true";
     input.addEventListener("input", () => {
-        clearTimeout(accountSearchTimer);
-        accountSearchTimer = setTimeout(searchAccounts, 300);
+        clearTimeout(globalSearchTimer);
+        globalSearchTimer = setTimeout(searchAccounts, 250);
+    });
+    input.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeGlobalSearch();
     });
 }
 setupAccountSearch();
+window.openGlobalSearch = openGlobalSearch;
+window.closeGlobalSearch = closeGlobalSearch;
+window.clearGlobalSearch = clearGlobalSearch;
+
 
 window.loadDeveloperProfile = loadDeveloperProfile;
 window.saveDeveloperProfile = saveDeveloperProfile;
@@ -7256,6 +7346,11 @@ function closeTikTokReel() {
     }
 
     window.currentTikTokReelVideo = null;
+    const temporaryCardId = viewer?.dataset.searchTemporaryCard;
+    if (temporaryCardId) {
+        document.getElementById(temporaryCardId)?.remove();
+        delete viewer.dataset.searchTemporaryCard;
+    }
     document.body.style.overflow = "";
 }
 
