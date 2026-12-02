@@ -33,6 +33,18 @@
         </button>
     </header>
 
+    <!-- ================= FULL-SCREEN SEARCH ================= -->
+    <section id="global-search-screen" class="global-search-screen" aria-label="Search Eden Music" aria-hidden="true">
+        <div class="global-search-topbar">
+            <button type="button" class="global-search-back" onclick="closeGlobalSearch()" aria-label="Back">←</button>
+            <input id="global-search-input" type="search" placeholder="Search accounts, videos, posts and songs..." autocomplete="off">
+            <button type="button" class="global-search-clear" onclick="clearGlobalSearch()" aria-label="Clear search">×</button>
+        </div>
+        <div id="global-search-results" class="global-search-results" aria-live="polite">
+            <p class="global-search-hint">Search for people, videos or songs.</p>
+        </div>
+    </section>
+
 
     <!-- ================= ACCOUNT / GUEST ================= -->
     <section id="welcome-card" class="welcome-card">
@@ -66,10 +78,9 @@
                 <h2>Discover</h2>
             </div>
         </div>
-        <label for="account-search-input">Search accounts, events, videos, music and posts</label>
-        <input id="account-search-input" type="search" placeholder="Search anything in Eden Music..." autocomplete="off">
-        <div id="account-search-results" class="account-search-results" aria-live="polite"></div>
-        <p class="discover-search-note">Posts will appear in search when a Posts feature is available.</p>
+        <button id="account-search-input" class="home-search-trigger" type="button" onclick="openGlobalSearch()">
+            <span>⌕</span> Search accounts, videos, posts and songs...
+        </button>
     </section>
 
 
