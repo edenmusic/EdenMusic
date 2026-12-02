@@ -1666,12 +1666,9 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
-    section.style.display = "none";
+    section.style.display = activeUserId ? "block" : "none";
     const accountCentreToggle = document.getElementById("account-centre-toggle");
-    if (accountCentreToggle) {
-        accountCentreToggle.style.display = activeUserId ? "block" : "none";
-        accountCentreToggle.setAttribute("aria-expanded", "false");
-    }
+    if (accountCentreToggle) accountCentreToggle.style.display = "none";
     list.replaceChildren();
     const fanLogoutButton = document.getElementById("profile-fan-logout-button");
     const artistLogoutButton = document.getElementById("profile-artist-logout-button");
@@ -1690,7 +1687,7 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
         artistDashboardButton.style.display = "block";
     }
 
-    const accounts = window.getSavedEdenAccounts?.() || [];
+    const accounts = (window.getSavedEdenAccounts?.() || []).slice(0, 7);
     for (const account of accounts) {
         const row = document.createElement("div");
         row.className = "account-centre-row";
@@ -1748,6 +1745,12 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
 }
 
 async function addAnotherAccount(role) {
+    const savedAccounts = window.getSavedEdenAccounts?.() || [];
+    if (savedAccounts.length >= 7) {
+        const message = document.getElementById("account-centre-message");
+        if (message) message.textContent = "You can have a maximum of 7 accounts in the Account Centre.";
+        return;
+    }
     const { data: { session } } = await supabase.auth.getSession();
 
     // Preserve the current account and give the new login its own persistent auth client.
