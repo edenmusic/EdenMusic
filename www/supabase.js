@@ -1,52 +1,96 @@
 import { createClient } from "./supabase-browser.js";
 
-const supabaseUrl = "https://kokjxhgnguskgioeqhul.supabase.co"
-const supabaseKey = "sb_publishable_zoBChaJuIHnR0ArIGK4MKA_B9XBi3PN"
+const supabaseUrl = "https://kokjxhgnguskgioeqhul.supabase.co";
+const supabaseKey = "sb_publishable_zoBChaJuIHnR0ArIGK4MKA_B9XBi3PN";
 
-export const supabase = createClient(supabaseUrl, supabaseKey, {
-    auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        storage: window.localStorage
-    }
-});
-
-window.supabase = supabase;
-
-
-
-// Eden Music Account Centre: keep a separate restorable session for each saved account.
 const EDEN_ACCOUNTS_KEY = "edenmusic-account-centre";
 const EDEN_ACCOUNT_SESSION_PREFIX = "edenmusic-account-session-";
 const EDEN_ACTIVE_ACCOUNT_KEY = "edenmusic-active-account";
+const EDEN_STORAGE_MAP_KEY = "edenmusic-account-storage-map";
+const LEGACY_STORAGE_KEY = "sb-kokjxhgnguskgioeqhul-auth-token";
+
+let supabase;
+const accountClients = new Map();
+const authSubscribers = new Set();
+let activeStorageKey = null;
+
+function readJson(key, fallback) {
+    try {
+        const value = JSON.parse(localStorage.getItem(key) || "null");
+        return value ?? fallback;
+    } catch {
+        return fallback;
+    }
+}
 
 function readEdenAccounts() {
-    try {
-        const accounts = JSON.parse(localStorage.getItem(EDEN_ACCOUNTS_KEY) || "[]");
-        return Array.isArray(accounts) ? accounts : [];
-    } catch {
-        return [];
-    }
+    const accounts = readJson(EDEN_ACCOUNTS_KEY, []);
+    return Array.isArray(accounts) ? accounts : [];
 }
 
 function writeEdenAccounts(accounts) {
     localStorage.setItem(EDEN_ACCOUNTS_KEY, JSON.stringify(accounts));
 }
 
+function readStorageMap() {
+    const map = readJson(EDEN_STORAGE_MAP_KEY, {});
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+}
+
+function writeStorageMap(map) {
+    localStorage.setItem(EDEN_STORAGE_MAP_KEY, JSON.stringify(map));
+}
+
+function createAccountClient(storageKey) {
+    if (accountClients.has(storageKey)) return accountClients.get(storageKey);
+    const client = createClient(supabaseUrl, supabaseKey, {
+        auth: {
+            storageKey,
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true,
+            storage: window.localStorage
+        }
+    });
+    accountClients.set(storageKey, client);
+    client.auth.onAuthStateChange((event, session) => {
+        if (session?.user) {
+            const map = readStorageMap();
+            map[session.user.id] = storageKey;
+            writeStorageMap(map);
+            storeEdenSession(session);
+            Promise.resolve().then(() => saveEdenAccount(session.user));
+        } else if (event === "SIGNED_OUT" && localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY)) {
+            const activeId = localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY);
+            const map = readStorageMap();
+            if (map[activeId] === storageKey) localStorage.removeItem(EDEN_ACTIVE_ACCOUNT_KEY);
+        }
+        for (const callback of authSubscribers) {
+            try { callback(event, session); }
+            catch (error) { console.error("Eden auth subscriber error:", error); }
+        }
+    });
+    return client;
+}
+
+function activateClient(client, storageKey, userId = null) {
+    supabase = client;
+    activeStorageKey = storageKey;
+    window.supabase = client;
+    if (userId) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
+}
+
 function storeEdenSession(session) {
     if (!session?.user?.id) return;
-    const userId = session.user.id;
-    localStorage.setItem(EDEN_ACCOUNT_SESSION_PREFIX + userId, JSON.stringify(session));
-    localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
+    const user = session.user;
     const accounts = readEdenAccounts();
-    const existing = accounts.findIndex(account => account.user_id === userId);
+    const existing = accounts.findIndex(account => account.user_id === user.id);
     const previous = existing >= 0 ? accounts[existing] : {};
     const entry = {
         ...previous,
-        user_id: userId,
-        email: session.user.email || previous.email || "",
-        display_name: previous.display_name || session.user.user_metadata?.display_name || session.user.email?.split("@")[0] || "Eden Music Account",
+        user_id: user.id,
+        email: user.email || previous.email || "",
+        display_name: previous.display_name || user.user_metadata?.display_name || user.email?.split("@")[0] || "Eden Music Account",
         role: previous.role || "account",
         avatar_url: previous.avatar_url || "",
         last_used_at: new Date().toISOString()
@@ -54,6 +98,14 @@ function storeEdenSession(session) {
     if (existing >= 0) accounts[existing] = entry;
     else accounts.push(entry);
     writeEdenAccounts(accounts);
+    // Kept only as a one-time migration fallback for accounts saved by older versions.
+    localStorage.setItem(EDEN_ACCOUNT_SESSION_PREFIX + user.id, JSON.stringify(session));
+    localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, user.id);
+}
+
+export function onEdenAuthStateChange(callback) {
+    authSubscribers.add(callback);
+    return { data: { subscription: { unsubscribe: () => authSubscribers.delete(callback) } } };
 }
 
 export function getSavedEdenAccounts() {
@@ -90,29 +142,52 @@ export async function saveEdenAccount(user, profile = null) {
 }
 
 export async function switchSavedEdenAccount(userId) {
-    const sessionText = localStorage.getItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
-    if (!sessionText) return { error: new Error("This account has no saved session. Sign in to add it again.") };
-    let targetSession;
-    try { targetSession = JSON.parse(sessionText); }
-    catch { return { error: new Error("The saved account session is invalid. Sign in again.") }; }
+    const map = readStorageMap();
+    let storageKey = map[userId];
+    let targetClient = storageKey ? createAccountClient(storageKey) : null;
 
-    const { data: { session: currentSession } } = await supabase.auth.getSession();
-    if (currentSession?.user?.id) storeEdenSession(currentSession);
+    if (!targetClient) {
+        storageKey = "edenmusic-auth-account-" + userId;
+        targetClient = createAccountClient(storageKey);
+        const legacyText = localStorage.getItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
+        if (legacyText) {
+            try {
+                const legacySession = JSON.parse(legacyText);
+                const { error } = await targetClient.auth.setSession({
+                    access_token: legacySession.access_token,
+                    refresh_token: legacySession.refresh_token
+                });
+                if (error) throw error;
+            } catch (error) {
+                return { error: new Error("This account's older saved session could not be migrated. Its session may have expired; sign in to this account once to move it to independent storage.") };
+            }
+        }
+        const updatedMap = readStorageMap();
+        updatedMap[userId] = storageKey;
+        writeStorageMap(updatedMap);
+    }
 
-    localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
-    const { data, error } = await supabase.auth.setSession({
-        access_token: targetSession.access_token,
-        refresh_token: targetSession.refresh_token
-    });
-    if (error) {
-        if (currentSession?.user?.id) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, currentSession.user.id);
-        return { error };
+    const { data: { session }, error } = await targetClient.auth.getSession();
+    if (error) return { error };
+    if (!session?.user?.id || session.user.id !== userId) {
+        return { error: new Error("This account's saved session is unavailable. Sign in to this account to restore it.") };
     }
-    if (data?.session) {
-        storeEdenSession(data.session);
-        await saveEdenAccount(data.session.user);
+
+    activateClient(targetClient, storageKey, userId);
+    storeEdenSession(session);
+    for (const callback of authSubscribers) {
+        try { callback("ACCOUNT_SWITCHED", session); }
+        catch (callbackError) { console.error("Eden auth subscriber error:", callbackError); }
     }
-    return { data, error: null };
+    await saveEdenAccount(session.user);
+    return { data: { session }, error: null };
+}
+
+export function beginEdenAccountLogin() {
+    const storageKey = "edenmusic-auth-pending-" + crypto.randomUUID();
+    const client = createAccountClient(storageKey);
+    activateClient(client, storageKey);
+    return { data: { storageKey } };
 }
 
 export function removeSavedEdenAccount(userId) {
@@ -121,21 +196,63 @@ export function removeSavedEdenAccount(userId) {
     }
     const accounts = readEdenAccounts().filter(account => account.user_id !== userId);
     writeEdenAccounts(accounts);
+    const map = readStorageMap();
+    const storageKey = map[userId];
+    if (storageKey) {
+        localStorage.removeItem(storageKey);
+        accountClients.delete(storageKey);
+        delete map[userId];
+        writeStorageMap(map);
+    }
     localStorage.removeItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
     return { error: null };
 }
 
-supabase.auth.onAuthStateChange((event, session) => {
-    if (session?.user) {
-        storeEdenSession(session);
-        // Defer profile lookup so the auth callback never blocks Supabase's auth lock.
-        Promise.resolve().then(() => saveEdenAccount(session.user));
-    } else if (event === "SIGNED_OUT") {
-        localStorage.removeItem(EDEN_ACTIVE_ACCOUNT_KEY);
+// One-time migration: stop the legacy client's automatic refresh before transferring
+// its existing session into an account-specific storage namespace.
+const legacyClient = createClient(supabaseUrl, supabaseKey, {
+    auth: {
+        persistSession: true,
+        autoRefreshToken: false,
+        detectSessionInUrl: true,
+        storage: window.localStorage
     }
 });
+const { data: { session: legacySession }, error: legacyError } = await legacyClient.auth.getSession();
+if (legacyError) console.warn("Legacy Eden session lookup:", legacyError.message);
 
+if (legacySession?.user?.id) {
+    const userId = legacySession.user.id;
+    const storageKey = "edenmusic-auth-account-" + userId;
+    const client = createAccountClient(storageKey);
+    const { error } = await client.auth.setSession({
+        access_token: legacySession.access_token,
+        refresh_token: legacySession.refresh_token
+    });
+    if (error) {
+        // Keep the original client active rather than risking a forced sign-out.
+        supabase = legacyClient;
+        activeStorageKey = LEGACY_STORAGE_KEY;
+        window.supabase = supabase;
+        console.warn("Eden account session migration deferred:", error.message);
+    } else {
+        const map = readStorageMap();
+        map[userId] = storageKey;
+        writeStorageMap(map);
+        activateClient(client, storageKey, userId);
+        await legacyClient.auth.signOut({ scope: "local" });
+    }
+} else {
+    const activeUserId = localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY);
+    const map = readStorageMap();
+    const storageKey = activeUserId ? map[activeUserId] : null;
+    const client = createAccountClient(storageKey || "edenmusic-auth-default");
+    activateClient(client, storageKey || "edenmusic-auth-default", activeUserId);
+}
+
+window.supabase = supabase;
 window.getSavedEdenAccounts = getSavedEdenAccounts;
 window.saveEdenAccount = saveEdenAccount;
 window.switchSavedEdenAccount = switchSavedEdenAccount;
 window.removeSavedEdenAccount = removeSavedEdenAccount;
+window.beginEdenAccountLogin = beginEdenAccountLogin;
