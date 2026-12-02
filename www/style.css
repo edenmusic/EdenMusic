@@ -3483,3 +3483,96 @@ body.eden-live-body #eden-artist-live-exit {
     .profile-identity-row .profile-avatar { width: 86px; height: 86px; }
     .profile-identity-details h2 { font-size: 18px; }
 }
+
+
+/* ================= FULL-SCREEN HOME SEARCH ================= */
+.home-search-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 14px 16px;
+    color: #aaa2b8;
+    text-align: left;
+    background: #17131f;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 14px;
+    font: inherit;
+    cursor: pointer;
+}
+.home-search-trigger span { font-size: 23px; line-height: 1; }
+.global-search-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 12000;
+    display: none;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) 16px 20px;
+    color: #fff;
+    background: #0e0b13;
+    overflow-y: auto;
+}
+.global-search-screen.active { display: flex; }
+body.global-search-open { overflow: hidden; }
+.global-search-topbar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0 14px;
+    background: #0e0b13;
+    border-bottom: 1px solid rgba(255,255,255,.09);
+}
+.global-search-back, .global-search-clear {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 42px;
+    color: #fff;
+    background: transparent;
+    border: 0;
+    font-size: 25px;
+    cursor: pointer;
+}
+#global-search-input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px 14px;
+    color: #fff;
+    background: #201a2a;
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 12px;
+    font: inherit;
+    outline: none;
+}
+.global-search-results { display: flex; flex-direction: column; gap: 8px; padding: 16px 0 30px; }
+.global-search-hint { padding: 18px 4px; color: #aaa2b8; text-align: center; }
+.global-search-result {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 11px 12px;
+    color: #fff;
+    text-align: left;
+    background: #17131f;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 13px;
+    cursor: pointer;
+}
+.global-search-result img, .global-search-result-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 48px;
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: #292235;
+    font-size: 21px;
+}
+.global-search-result-details { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.global-search-result-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.global-search-result-details small { color: #aaa2b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
