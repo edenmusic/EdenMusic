@@ -3380,3 +3380,106 @@ body.eden-live-body #eden-artist-live-exit {
 .profile-back-button {
     margin: 6px auto 14px;
 }
+
+
+/* ================= INSTAGRAM-STYLE PROFILE LAYOUT ================= */
+#profile-screen { padding: 0 16px 110px; }
+.profile-topbar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    margin: 0 -16px 8px;
+    padding: 0 64px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.profile-topbar-title { font-size: 16px; font-weight: 700; text-align: center; }
+.profile-topbar .profile-more-options { top: 7px; right: 12px; }
+.profile-header-card.account-profile-header {
+    max-width: 760px;
+    margin: 0 auto 12px;
+    padding: 20px 4px 12px;
+    text-align: left;
+}
+.profile-identity-row { display: flex; align-items: center; gap: 22px; }
+.profile-identity-row .profile-avatar-wrapper { flex: 0 0 auto; margin: 0; }
+.profile-identity-row .profile-avatar-image,
+.profile-identity-row .profile-avatar { width: 104px; height: 104px; }
+.profile-identity-details { min-width: 0; text-align: left; }
+.profile-identity-details h2 { margin: 0 0 5px; font-size: 20px; }
+.profile-identity-details p { margin: 4px 0; overflow-wrap: anywhere; }
+.profile-follow-summary {
+    display: flex;
+    justify-content: space-around;
+    gap: 12px;
+    margin: 22px 0 14px;
+    text-align: center;
+}
+.profile-follow-summary span { display: flex; flex-direction: column; gap: 3px; }
+.profile-follow-summary strong { font-size: 16px; }
+.profile-action-row { width: 100%; max-width: none; margin: 8px 0 12px; }
+.profile-social-strip {
+    max-width: 760px;
+    margin: 14px auto 20px;
+    padding: 14px 0 18px;
+    border-top: 1px solid rgba(255,255,255,.08);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.profile-social-strip h3 { margin: 5px 0 12px; }
+.profile-social-strip .social-stack {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.profile-social-strip .social-stack a {
+    width: auto;
+    padding: 9px 13px;
+    border: 1px solid rgba(255,255,255,.13);
+    border-radius: 999px;
+}
+.profile-content-tabs {
+    display: flex;
+    justify-content: space-around;
+    max-width: 760px;
+    margin: 0 auto;
+    border-top: 1px solid rgba(255,255,255,.08);
+}
+.profile-content-tab {
+    flex: 1;
+    padding: 14px 8px;
+    color: #aaa2b8;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    font: inherit;
+    cursor: pointer;
+}
+.profile-content-tab.active { color: #fff; border-bottom-color: #a879ff; }
+.profile-content-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    max-width: 760px;
+    min-height: 180px;
+    margin: 0 auto;
+}
+.profile-content-empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 180px;
+    color: #aaa2b8;
+    text-align: center;
+}
+.profile-content-empty strong { color: #fff; font-size: 15px; }
+@media (max-width: 420px) {
+    .profile-identity-row { gap: 16px; }
+    .profile-identity-row .profile-avatar-image,
+    .profile-identity-row .profile-avatar { width: 86px; height: 86px; }
+    .profile-identity-details h2 { font-size: 18px; }
+}
