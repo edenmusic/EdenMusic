@@ -2120,8 +2120,13 @@ async function searchAccounts() {
         image: item.avatar_url,
         action: async () => {
             closeGlobalSearch();
-            await openProfileScreen();
-            await loadPublicProfile(item.user_id);
+            try {
+                await openProfileScreen(item.user_id);
+            } catch (error) {
+                console.error("Open searched account error:", error);
+                const profileName = document.getElementById("public-profile-name");
+                if (profileName) profileName.textContent = "Could not load this profile";
+            }
         }
     }));
 
@@ -2210,12 +2215,13 @@ window.saveDeveloperProfile = saveDeveloperProfile;
 window.addSocialLinkField = addSocialLinkField;
 
 
-async function openProfileScreen() {
+async function openProfileScreen(targetUserId = null) {
     const profileScreen = document.getElementById("profile-screen");
     if (!profileScreen) return;
 
+    profileScreen.style.display = "";
     profileScreen.classList.add("active");
-    await loadPublicProfile();
+    await loadPublicProfile(targetUserId);
 }
 
 window.openProfileScreen = openProfileScreen;
