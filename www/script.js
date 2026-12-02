@@ -1865,7 +1865,7 @@ async function loadPublicProfile(targetUserId = null) {
     if (editToggle) editToggle.style.display = isOwnProfile ? "inline-flex" : "none";
     if (editPanel) editPanel.style.display = "none";
     if (editToggle) editToggle.setAttribute("aria-expanded", "false");
-    if (followButton) followButton.style.display = canFollowViewedProfile ? "inline-flex" : "none";
+    if (followButton) followButton.style.setProperty("display", canFollowViewedProfile ? "inline-flex" : "none", "important");
     if (backButton) backButton.style.display = targetUserId && !isOwnProfile ? "inline-flex" : "none";
 
     if (isOwnProfile) {
