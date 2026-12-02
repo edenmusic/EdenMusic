@@ -47,7 +47,7 @@ function createAccountClient(storageKey) {
         auth: {
             storageKey,
             persistSession: true,
-            autoRefreshToken: true,
+            autoRefreshToken: false,
             detectSessionInUrl: true,
             storage: window.localStorage
         }
@@ -65,18 +65,25 @@ function createAccountClient(storageKey) {
             const map = readStorageMap();
             if (map[activeId] === storageKey) localStorage.removeItem(EDEN_ACTIVE_ACCOUNT_KEY);
         }
-        for (const callback of authSubscribers) {
-            try { callback(event, session); }
-            catch (error) { console.error("Eden auth subscriber error:", error); }
+        if (client === supabase) {
+            for (const callback of authSubscribers) {
+                try { callback(event, session); }
+                catch (error) { console.error("Eden auth subscriber error:", error); }
+            }
         }
     });
     return client;
 }
 
 function activateClient(client, storageKey, userId = null) {
+    const previousClient = supabase;
+    if (previousClient && previousClient !== client) {
+        previousClient.auth.stopAutoRefresh();
+    }
     supabase = client;
     activeStorageKey = storageKey;
     window.supabase = client;
+    client.auth.startAutoRefresh();
     if (userId) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, userId);
 }
 
