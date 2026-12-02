@@ -1610,6 +1610,26 @@ async function saveDeveloperProfile() {
 }
 
 
+function selectProfileContentTab(tab) {
+    const allowedTabs = {
+        posts: ["No posts yet", "Published profile posts will appear here."],
+        reels: ["No reels yet", "Published profile videos will appear here."],
+        tagged: ["No tagged content", "Content featuring this account will appear here."]
+    };
+    const selected = allowedTabs[tab] ? tab : "posts";
+    document.querySelectorAll(".profile-content-tab").forEach(button => {
+        const active = button.dataset.profileTab === selected;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-selected", String(active));
+    });
+    const grid = document.getElementById("profile-content-grid");
+    if (grid) {
+        const [heading, description] = allowedTabs[selected];
+        grid.innerHTML = '<div class="profile-content-empty"><strong>' + heading + '</strong><span>' + description + '</span></div>';
+    }
+}
+window.selectProfileContentTab = selectProfileContentTab;
+
 function toggleProfileMoreOptions(forceOpen) {
     const menu = document.getElementById("profile-more-options-menu");
     const button = document.getElementById("profile-more-options-button");
