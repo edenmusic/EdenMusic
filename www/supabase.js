@@ -10,6 +10,8 @@ const EDEN_STORAGE_MAP_KEY = "edenmusic-account-storage-map";
 let supabase;
 const accountClients = new Map();
 const authSubscribers = new Set();
+let lastAuthEvent = null;
+let lastAuthSession = null;
 let activeStorageKey = null;
 let visibilityHandlerInstalled = false;
 
@@ -67,6 +69,10 @@ function createAccountClient(storageKey) {
             if (map[activeId] === storageKey) localStorage.removeItem(EDEN_ACTIVE_ACCOUNT_KEY);
         }
         if (client === supabase) {
+            lastAuthEvent = event;
+            lastAuthSession = session || null;
+            lastAuthEvent = event;
+            lastAuthSession = session || null;
             for (const callback of authSubscribers) {
                 try { callback(event, session); }
                 catch (error) { console.error("Eden auth subscriber error:", error); }
@@ -120,6 +126,15 @@ function storeEdenSession(session) {
 
 export function onEdenAuthStateChange(callback) {
     authSubscribers.add(callback);
+    if (lastAuthEvent === "PASSWORD_RECOVERY") {
+        Promise.resolve().then(() => {
+            if (authSubscribers.has(callback)) callback(lastAuthEvent, lastAuthSession);
+        });
+    } else {
+        supabase.auth.getSession().then(({ data, error }) => {
+            if (!error && authSubscribers.has(callback)) callback("INITIAL_SESSION", data.session);
+        });
+    }
     return { data: { subscription: { unsubscribe: () => authSubscribers.delete(callback) } } };
 }
 
@@ -208,6 +223,8 @@ export async function switchSavedEdenAccount(userId) {
     activateClient(targetClient, storageKey, userId);
     localStorage.removeItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
     storeEdenSession(session);
+    lastAuthEvent = "ACCOUNT_SWITCHED";
+    lastAuthSession = session;
     for (const callback of authSubscribers) {
         try { callback("ACCOUNT_SWITCHED", session); }
         catch (callbackError) { console.error("Eden auth subscriber error:", callbackError); }
