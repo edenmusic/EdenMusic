@@ -59,7 +59,9 @@ function createAccountClient(storageKey) {
             map[session.user.id] = storageKey;
             writeStorageMap(map);
             storeEdenSession(session);
-            Promise.resolve().then(() => saveEdenAccount(session.user));
+            if (client === supabase) {
+                Promise.resolve().then(() => saveEdenAccount(session.user));
+            }
         } else if (event === "SIGNED_OUT" && localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY)) {
             const activeId = localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY);
             const map = readStorageMap();
@@ -105,8 +107,6 @@ function storeEdenSession(session) {
     if (existing >= 0) accounts[existing] = entry;
     else accounts.push(entry);
     writeEdenAccounts(accounts);
-    // Kept only as a one-time migration fallback for accounts saved by older versions.
-    localStorage.setItem(EDEN_ACCOUNT_SESSION_PREFIX + user.id, JSON.stringify(session));
     localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, user.id);
 }
 
@@ -181,6 +181,7 @@ export async function switchSavedEdenAccount(userId) {
     }
 
     activateClient(targetClient, storageKey, userId);
+    localStorage.removeItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
     storeEdenSession(session);
     for (const callback of authSubscribers) {
         try { callback("ACCOUNT_SWITCHED", session); }
@@ -206,6 +207,7 @@ export function removeSavedEdenAccount(userId) {
     const map = readStorageMap();
     const storageKey = map[userId];
     if (storageKey) {
+        accountClients.get(storageKey)?.auth.stopAutoRefresh();
         localStorage.removeItem(storageKey);
         accountClients.delete(storageKey);
         delete map[userId];
@@ -247,6 +249,7 @@ if (legacySession?.user?.id) {
         map[userId] = storageKey;
         writeStorageMap(map);
         activateClient(client, storageKey, userId);
+        localStorage.removeItem(EDEN_ACCOUNT_SESSION_PREFIX + userId);
         await legacyClient.auth.signOut({ scope: "local" });
     }
 } else {
