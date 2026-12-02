@@ -1,5 +1,5 @@
 import { EDEN_APP_ASSETS } from "./app-assets-config.js";
-import { supabase } from './supabase.js';
+import { supabase, onEdenAuthStateChange, beginEdenAccountLogin } from './supabase.js';
 window.EDEN_APP_ASSETS = EDEN_APP_ASSETS;
 
 // Initialization
@@ -1750,11 +1750,10 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
 async function addAnotherAccount(role) {
     const { data: { session } } = await supabase.auth.getSession();
 
-    // Save the current account's still-valid session without signing it out.
+    // Preserve the current account and give the new login its own persistent auth client.
     if (session?.user) await window.saveEdenAccount?.(session.user);
+    beginEdenAccountLogin();
 
-    // Signing in to the new account will replace the active client session.
-    // The previous account's separately stored refresh token remains valid for switching back.
     closeProfileScreen();
 
     if (role === "fan") {
@@ -2856,7 +2855,7 @@ function showFanPasswordRecovery() {
     document.getElementById("fan-new-password")?.focus();
 }
 
-supabase.auth.onAuthStateChange((event) => {
+onEdenAuthStateChange((event) => {
     if (event === "PASSWORD_RECOVERY") {
         const isArtistRecovery = new URLSearchParams(window.location.search).get("account") === "artist";
         if (isArtistRecovery) {
@@ -6668,7 +6667,7 @@ async function updateFanVaultEntryButton() {
 window.updateFanVaultEntryButton =
     updateFanVaultEntryButton;
 
-supabase.auth.onAuthStateChange(() => {
+onEdenAuthStateChange(() => {
     setTimeout(
         updateFanVaultEntryButton,
         0
@@ -9148,10 +9147,11 @@ setTimeout(() => {
 
 
 /* Re-check upcoming event notifications after authentication */
-supabase.auth.onAuthStateChange((event) => {
+onEdenAuthStateChange((event) => {
     if (
         event === "SIGNED_IN" ||
-        event === "INITIAL_SESSION"
+        event === "INITIAL_SESSION" ||
+        event === "ACCOUNT_SWITCHED"
     ) {
         setTimeout(() => {
             checkUpcomingEventNotifications();
