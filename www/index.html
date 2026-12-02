@@ -914,40 +914,47 @@
 
 <!-- ================= PUBLIC PROFILE SCREEN ================= -->
 <section id="profile-screen" class="profile-screen">
-    <div class="profile-more-options">
-        <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
-        <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
-            <div class="profile-more-options-heading">MORE OPTIONS</div>
-            <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openDeveloperDashboard()" style="display:none;">Artist Dashboard</button>
-            <button type="button" id="account-centre-toggle" class="secondary-btn profile-menu-logout account-centre-toggle" onclick="toggleAccountCentre()">Account Centre <span aria-hidden="true">⌄</span></button>
-            <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
-                <span class="eyebrow">ACCOUNT CENTRE</span>
-                <h3>Your Accounts</h3>
-                <p>Switch between your saved Eden Music accounts.</p>
-                <div id="account-centre-list" class="account-centre-list"></div>
-                <div class="account-centre-add-actions">
-                    <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
-                    <button type="button" class="secondary-btn" onclick="addAnotherAccount('developer')">+ Add Artist Account</button>
+    <div class="profile-topbar">
+        <span class="profile-topbar-title">Profile</span>
+        <div class="profile-more-options">
+            <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
+            <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
+                <div class="profile-more-options-heading">MORE OPTIONS</div>
+                <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openDeveloperDashboard()" style="display:none;">Artist Dashboard</button>
+                <button type="button" id="account-centre-toggle" class="secondary-btn profile-menu-logout account-centre-toggle" onclick="toggleAccountCentre()">Account Centre <span aria-hidden="true">⌄</span></button>
+                <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
+                    <span class="eyebrow">ACCOUNT CENTRE</span>
+                    <h3>Your Accounts</h3>
+                    <p>Switch between your saved Eden Music accounts.</p>
+                    <div id="account-centre-list" class="account-centre-list"></div>
+                    <div class="account-centre-add-actions">
+                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
+                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('developer')">+ Add Artist Account</button>
+                    </div>
+                    <p id="account-centre-message" aria-live="polite"></p>
                 </div>
-                <p id="account-centre-message" aria-live="polite"></p>
+                <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out</button>
+                <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out</button>
             </div>
-            <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out</button>
-            <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out</button>
         </div>
     </div>
+
     <div id="artist-public-profile-header" class="profile-header-card account-profile-header">
-        <div class="profile-avatar-wrapper">
-            <img id="public-profile-avatar" class="profile-avatar-image" src="" alt="Account profile picture">
-            <div id="public-profile-avatar-placeholder" class="profile-avatar">👤</div>
+        <div class="profile-identity-row">
+            <div class="profile-avatar-wrapper">
+                <img id="public-profile-avatar" class="profile-avatar-image" src="" alt="Account profile picture">
+                <div id="public-profile-avatar-placeholder" class="profile-avatar">👤</div>
+            </div>
+            <div class="profile-identity-details">
+                <h2 id="public-profile-name">Eden</h2>
+                <p id="public-profile-username" class="account-profile-username"></p>
+                <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
+                <p id="public-profile-role" class="account-profile-role"></p>
+            </div>
         </div>
 
-
-
-        <h2 id="public-profile-name">Eden</h2>
-        <p id="public-profile-username" class="account-profile-username"></p>
-        <p id="public-profile-bio">R&amp;B Artist &amp; Producer</p>
-        <p id="public-profile-role" class="account-profile-role"></p>
         <div id="profile-follow-summary" class="profile-follow-summary">
+            <span><strong id="profile-posts-count">0</strong> posts</span>
             <span><strong id="profile-followers-count">0</strong> followers</span>
             <span><strong id="profile-following-count">0</strong> following</span>
         </div>
@@ -978,21 +985,24 @@
         <button type="button" id="profile-back-to-own-button" class="secondary-btn profile-back-button" onclick="loadPublicProfile()" style="display:none;">Back to my profile</button>
     </div>
 
-    <div id="artist-public-social-section" class="profile-section">
+    <!-- Social links take the place of Instagram-style highlights. -->
+    <div id="artist-public-social-section" class="profile-section profile-social-strip">
         <span class="eyebrow">SOCIAL LINKS</span>
         <h3>Stay connected</h3>
         <div id="public-social-links" class="social-stack"></div>
     </div>
 
-    <div class="profile-section fan-access-section">
-        <span class="eyebrow">FAN ACCOUNT</span>
-        <h3>Fan Access</h3>
-        <p>Sign in to your fan account or enter the Fan Vault.</p>
-        <button class="primary-btn" onclick="navigateVault()">
-            👤 Fan Account
-        </button>
+    <div class="profile-content-tabs" role="tablist" aria-label="Profile content">
+        <button type="button" class="profile-content-tab active" role="tab" aria-selected="true" data-profile-tab="posts" onclick="selectProfileContentTab('posts')">Posts</button>
+        <button type="button" class="profile-content-tab" role="tab" aria-selected="false" data-profile-tab="reels" onclick="selectProfileContentTab('reels')">Reels</button>
+        <button type="button" class="profile-content-tab" role="tab" aria-selected="false" data-profile-tab="tagged" onclick="selectProfileContentTab('tagged')">Tagged</button>
     </div>
-
+    <div id="profile-content-grid" class="profile-content-grid" role="tabpanel">
+        <div class="profile-content-empty">
+            <strong>No posts yet</strong>
+            <span>Published profile content will appear here.</span>
+        </div>
+    </div>
 </section>
 
 <!-- ================= FAN VAULT SCREEN ================= -->
