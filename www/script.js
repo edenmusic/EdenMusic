@@ -1793,6 +1793,15 @@ async function loadPublicProfile(targetUserId = null) {
     const followButton = document.getElementById("profile-follow-button");
     const backButton = document.getElementById("profile-back-to-own-button");
 
+    activeViewedProfileId = null;
+    if (followButton) {
+        followButton.style.setProperty("display", "none", "important");
+        followButton.disabled = false;
+        followButton.classList.remove("is-following");
+        followButton.textContent = "Follow";
+    }
+    if (backButton) backButton.style.display = "none";
+
     if (artistHeader) artistHeader.style.display = "block";
     if (fanAccessSection) fanAccessSection.style.display = session?.user ? "none" : "block";
 
