@@ -107,17 +107,17 @@ function renderSongList() {
     }
 }
 
-async function checkDeveloperSession(sessionOverride = undefined) {
+async function checkartistSession(sessionOverride = undefined) {
     const client = supabase;
     const refreshId = activeAccountRefreshId;
-    const loginPanel = document.getElementById("developer-login");
-    const dashboardHeader = document.getElementById("developer-dashboard-header");
-    const controls = document.getElementById("developer-controls");
+    const loginPanel = document.getElementById("artist-login");
+    const dashboardHeader = document.getElementById("artist-dashboard-header");
+    const controls = document.getElementById("artist-controls");
     const dashboard = document.getElementById("artist-dashboard");
     const isCurrent = () => client === supabase && refreshId === activeAccountRefreshId;
     const reset = () => {
         if (!isCurrent()) return;
-        developerUserId = null;
+        artistUserId = null;
         if (loginPanel) loginPanel.style.display = "block";
         if (dashboardHeader) dashboardHeader.style.display = "none";
         if (controls) controls.style.display = "none";
@@ -132,24 +132,24 @@ async function checkDeveloperSession(sessionOverride = undefined) {
             .select("role").eq("user_id", session.user.id).maybeSingle();
         if (!isCurrent()) return false;
         if (error) throw error;
-        if (!profile || !["artist", "developer"].includes(profile.role)) { reset(); return false; }
+        if (!profile || !profile.role === "artist") { reset(); return false; }
         const { data: access, error: accessError } = await client.functions.invoke("check-artist-subscription");
         if (!isCurrent()) return false;
         if (accessError) throw accessError;
         if (!access?.success || !access.has_artist_access) { reset(); return false; }
-        developerUserId = session.user.id;
+        artistUserId = session.user.id;
         dashboard?.classList.remove("login-required");
         if (loginPanel) loginPanel.style.display = "none";
         if (dashboardHeader) dashboardHeader.style.display = "block";
         if (controls) controls.style.display = "flex";
         await Promise.all([
-            loadDeveloperReleases(client, developerUserId),
-            loadDeveloperProfile(client, developerUserId),
-            loadFunVaultVideos(client, developerUserId)
+            loadartistReleases(client, artistUserId),
+            loadartistProfile(client, artistUserId),
+            loadFunVaultVideos(client, artistUserId)
         ]);
-        return isCurrent() && developerUserId === session.user.id;
+        return isCurrent() && artistUserId === session.user.id;
     } catch (error) {
-        if (isCurrent()) { console.error("Developer profile check error:", error); reset(); }
+        if (isCurrent()) { console.error("artist profile check error:", error); reset(); }
         return false;
     }
 }
@@ -162,7 +162,7 @@ async function refreshActiveAccountUI() {
     const { data: { session }, error } = await client.auth.getSession();
     if (error) throw error;
     if (refreshId !== activeAccountRefreshId || client !== supabase) return;
-    await checkDeveloperSession(session || null);
+    await checkartistSession(session || null);
     if (refreshId !== activeAccountRefreshId || client !== supabase) return;
     await loadFanAccount(session || null);
     if (refreshId !== activeAccountRefreshId || client !== supabase) return;
@@ -357,7 +357,7 @@ document.body.classList.add("player-open");
 }
 
 // 3. Media Ingestion Node Engine (Artist Dashboard Preference)
-let developerUserId = null;
+let artistUserId = null;
 function showArtistAuthPanel(panelId) {
     ["artist-login-panel","artist-register-panel","artist-forgot-panel","artist-password-recovery-panel"].forEach(id => {
         const panel = document.getElementById(id);
@@ -371,7 +371,7 @@ function showArtistLogin() {
         dashboard.style.display = "block";
         dashboard.classList.add("login-required");
     }
-    const loginContainer = document.getElementById("developer-login");
+    const loginContainer = document.getElementById("artist-login");
     if (loginContainer) loginContainer.style.display = "flex";
     showArtistAuthPanel("artist-login-panel");
 }
@@ -396,7 +396,7 @@ function showArtistRegister() {
 window.showArtistRegister = showArtistRegister;
 
 function showArtistForgotPassword() {
-    const email = document.getElementById("developer-email")?.value.trim();
+    const email = document.getElementById("artist-email")?.value.trim();
     const target = document.getElementById("artist-forgot-email");
     if (target && email) target.value = email;
     showArtistAuthPanel("artist-forgot-panel");
@@ -447,19 +447,19 @@ async function saveArtistNewPassword() {
 }
 window.saveArtistNewPassword = saveArtistNewPassword;
 
-async function developerLogin() {
+async function artistLogin() {
     let pendingClient = getPendingEdenAccountLoginClient();
     if (!pendingClient) {
-        // Keep the active account untouched while checking this Artist/Developer login.
+        // Keep the active account untouched while checking this Artist/artist login.
         // The account client enforces the seven-account limit only if this is a new account.
         beginEdenAccountLogin();
         pendingClient = getPendingEdenAccountLoginClient();
     }
     const client = pendingClient || supabase;
-    const emailInput = document.getElementById("developer-email");
-    const passwordInput = document.getElementById("developer-password");
-    const message = document.getElementById("developer-login-message");
-    const button = document.getElementById("developer-login-button");
+    const emailInput = document.getElementById("artist-email");
+    const passwordInput = document.getElementById("artist-password");
+    const message = document.getElementById("artist-login-message");
+    const button = document.getElementById("artist-login-button");
     const email = emailInput?.value.trim(), password = passwordInput?.value;
     if (!email || !password) { if (message) message.textContent = "Enter your email and password."; return; }
     if (button) { button.disabled = true; button.textContent = "Signing in..."; }
@@ -479,12 +479,12 @@ async function developerLogin() {
             if (createError) throw createError;
             profile = newProfile;
         }
-        if (!["artist", "developer"].includes(profile.role)) {
+        if (!profile.role === "artist") {
             if (pendingClient) await cancelEdenAccountLogin(client);
             if (message) message.textContent = "This is a Fan Account. Use Add Fan Account to add it to the Account Centre.";
             return;
         }
-        let access = { has_artist_access: profile.role === "developer" };
+        let access = { has_artist_access: false };
         if (profile.role === "artist") {
             const { data: accessData, error: accessError } = await client.functions.invoke("check-artist-subscription");
             if (accessError) throw accessError;
@@ -498,7 +498,7 @@ async function developerLogin() {
             }
         } else if (client !== supabase) return;
         if (client !== supabase) return;
-        developerUserId = user.id;
+        artistUserId = user.id;
         await window.saveEdenAccount?.(user, profile, client);
         if (client !== supabase) return;
         if (passwordInput) passwordInput.value = "";
@@ -512,10 +512,10 @@ async function developerLogin() {
         if (button) { button.disabled = false; button.textContent = "Sign In"; }
     }
 }
-window.developerLogin = developerLogin;
+window.artistLogin = artistLogin;
 
-async function loadDeveloperReleases(client = supabase, userId = developerUserId) {
-    const list = document.getElementById("developer-release-list");
+async function loadartistReleases(client = supabase, userId = artistUserId) {
+    const list = document.getElementById("artist-release-list");
     if (!list || !client || !userId) return;
     list.innerHTML = '<p class="dashboard-empty">Loading releases...</p>';
     try {
@@ -524,15 +524,15 @@ async function loadDeveloperReleases(client = supabase, userId = developerUserId
         let query = client.from("song").select("*").order("title");
         if (profile.role === "artist") query = query.eq("owner_id", userId);
         const { data, error } = await query;
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         if (error) throw error;
         if (!data?.length) { list.innerHTML = '<p class="dashboard-empty">No songs published yet.</p>'; return; }
         list.innerHTML = data.map(song => `
-            <div class="developer-release-card">
+            <div class="artist-release-card">
                 <img src="${escapeHtmlAttribute(song.cover_url || "")}" alt="${escapeHtmlAttribute(song.title)} cover">
-                <div class="developer-release-info">
+                <div class="artist-release-info">
                     <h4>${escapeHtml(song.title)}</h4><p>${escapeHtml(song.artist || "Eden")}</p>
-                    <div class="developer-release-actions">
+                    <div class="artist-release-actions">
                         <button class="secondary-btn" onclick="editSong('${song.id}')">Edit Song</button>
                         <button class="secondary-btn" onclick="editSongLyrics('${song.id}')">Edit Lyrics</button>
                         <button class="danger-btn" onclick="deleteSong('${song.id}')">Delete</button>
@@ -540,14 +540,14 @@ async function loadDeveloperReleases(client = supabase, userId = developerUserId
                 </div>
             </div>`).join("");
     } catch (error) {
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         console.error("Artist releases error:", error);
         list.innerHTML = '<p class="dashboard-empty">Could not load releases.</p>';
     }
 }
 
 async function saveSongToSupabase() {
-    const client = supabase, userId = developerUserId;
+    const client = supabase, userId = artistUserId;
     const titleInput = document.getElementById("song-title-input");
     const artistInput = document.getElementById("song-artist-input");
     const audioInput = document.getElementById("song-audio-input");
@@ -579,7 +579,7 @@ async function saveSongToSupabase() {
             const { error } = await client.storage.from("songs").upload(path,file,{cacheControl:"3600",upsert:false});
             if (error) throw error;
             uploadedPaths.push(path);
-            if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Upload cancelled.");
+            if (client !== supabase || userId !== artistUserId) throw new Error("The active account changed. Upload cancelled.");
         }
         let videoUrl = "";
         if (videoFile) {
@@ -600,7 +600,7 @@ async function saveSongToSupabase() {
             audio.addEventListener("loadedmetadata",onLoaded,{once:true}); audio.addEventListener("error",onError,{once:true});
             audio.load();
         });
-        if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Please retry.");
+        if (client !== supabase || userId !== artistUserId) throw new Error("The active account changed. Please retry.");
         const { error: insertError } = await client.from("song").insert({title,artist,duration,audio_url:audioUrl,cover_url:coverUrl,video_url:videoUrl,lyrics});
         if (insertError) throw insertError;
         uploadedPaths.length = 0;
@@ -608,7 +608,7 @@ async function saveSongToSupabase() {
         titleInput.value=""; if(artistInput)artistInput.value="Eden"; audioInput.value=""; coverInput.value="";
         if(videoInput)videoInput.value=""; if(lyricsInput)lyricsInput.value="";
         await loadSongsFromSupabase();
-        await loadDeveloperReleases(client,userId);
+        await loadartistReleases(client,userId);
     } catch (error) {
         console.error("Save song error:",error);
         if (client === supabase) alert(error.message || "Could not save the song. Check the browser console for details.");
@@ -878,7 +878,7 @@ window.editSongLyrics = editSongLyrics;
 async function deleteSong(songId) {
     if (!confirm("Are you sure you want to delete this song?")) return;
     const client = supabase;
-    const userId = developerUserId;
+    const userId = artistUserId;
     if (!userId) { alert("Artist access is required."); return; }
     try {
         const { data: { user }, error: authError } = await client.auth.getUser();
@@ -888,9 +888,9 @@ async function deleteSong(songId) {
         if (songError) throw songError;
         const { error: deleteError } = await client.from("song").delete().eq("id", songId);
         if (deleteError) throw deleteError;
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         alert(`"${song.title}" was deleted successfully.`);
-        await loadDeveloperReleases(client, userId);
+        await loadartistReleases(client, userId);
         await loadSongsFromSupabase();
     } catch (error) { console.error("Delete song error:", error); alert(error.message || "Could not delete the song."); }
 }
@@ -898,7 +898,7 @@ async function deleteSong(songId) {
 window.deleteSong = deleteSong;
 
 
-async function loadFunVaultVideos(client = supabase, userId = developerUserId) {
+async function loadFunVaultVideos(client = supabase, userId = artistUserId) {
     const list = document.getElementById("fun-vault-list");
     if (!list || !client || !userId) return;
     try {
@@ -908,11 +908,11 @@ async function loadFunVaultVideos(client = supabase, userId = developerUserId) {
             .select("id, title, description, video_url, thumbnail_url, created_at, is_published, owner_id");
         if (profile.role === "artist") query = query.eq("owner_id", userId);
         const { data: videos, error } = await query;
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         if (error) throw error;
         if (!videos?.length) { list.innerHTML = '<p class="dashboard-empty">No Fun Vault videos yet.</p>'; return; }
         list.innerHTML = videos.map(video => `
-            <article class="developer-release-card">
+            <article class="artist-release-card">
                 <video class="dashboard-vault-video" controls playsinline preload="metadata" src="${escapeHtmlAttribute(video.video_url)}"></video>
                 <div><span class="eyebrow">${video.is_published ? "PUBLISHED" : "DRAFT"}</span>
                     <h3>${escapeHtml(video.title)}</h3><p>${escapeHtml(video.description || "")}</p></div>
@@ -922,19 +922,19 @@ async function loadFunVaultVideos(client = supabase, userId = developerUserId) {
                 </div>
             </article>`).join("");
     } catch (error) {
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         console.error("Load Fun Vault videos error:", error);
         list.innerHTML = '<p class="dashboard-empty">Could not load Fun Vault videos.</p>';
     }
 }
 
 async function editFunVaultVideo(videoId) {
-    const client=supabase,userId=developerUserId;if(!videoId||!userId)return;
+    const client=supabase,userId=artistUserId;if(!videoId||!userId)return;
     try{
         const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
         if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
         const {data:video,error}=await client.from("fun_vault_videos").select("id,title,description,is_published").eq("id",videoId).single();
-        if(error)throw error;if(client!==supabase||userId!==developerUserId)return;
+        if(error)throw error;if(client!==supabase||userId!==artistUserId)return;
         const titleInput=document.getElementById("fun-vault-title"),descriptionInput=document.getElementById("fun-vault-description");
         const publishedInput=document.getElementById("fun-vault-published"),message=document.getElementById("fun-vault-save-message");
         if(titleInput)titleInput.value=video.title||"";if(descriptionInput)descriptionInput.value=video.description||"";
@@ -947,7 +947,7 @@ async function editFunVaultVideo(videoId) {
 }
 
 async function updateFunVaultVideo(videoId) {
-    const client=supabase,userId=developerUserId;
+    const client=supabase,userId=artistUserId;
     if(!videoId||!userId)return;
     const title=document.getElementById("fun-vault-title")?.value.trim();
     const description=document.getElementById("fun-vault-description")?.value.trim()||"";
@@ -969,7 +969,7 @@ async function updateFunVaultVideo(videoId) {
             videoUrl=client.storage.from("fun-vault-videos").getPublicUrl(newPath).data?.publicUrl;
             if(!videoUrl)throw new Error("Could not create the replacement video URL.");
         }
-        if(client!==supabase||userId!==developerUserId)throw new Error("The active account changed. Update cancelled.");
+        if(client!==supabase||userId!==artistUserId)throw new Error("The active account changed. Update cancelled.");
         const updateData={title,description,is_published:isPublished};if(videoUrl)updateData.video_url=videoUrl;
         const {error}=await client.from("fun_vault_videos").update(updateData).eq("id",videoId);
         if(error)throw error;
@@ -995,7 +995,7 @@ window.editFunVaultVideo = editFunVaultVideo;
 window.updateFunVaultVideo = updateFunVaultVideo;
 
 async function saveFunVaultVideo() {
-    const client=supabase,userId=developerUserId;
+    const client=supabase,userId=artistUserId;
     const titleInput=document.getElementById("fun-vault-title"),descriptionInput=document.getElementById("fun-vault-description");
     const videoInput=document.getElementById("fun-vault-video-input"),publishedInput=document.getElementById("fun-vault-published");
     const message=document.getElementById("fun-vault-save-message"),button=document.getElementById("save-fun-vault-button");
@@ -1016,7 +1016,7 @@ async function saveFunVaultVideo() {
         uploadedPath=`${userId}/${crypto.randomUUID()}.${ext}`;
         const {error:uploadError}=await client.storage.from("fun-vault-videos").upload(uploadedPath,videoFile,{upsert:false,contentType:videoFile.type});
         if(uploadError)throw uploadError;
-        if(client!==supabase||userId!==developerUserId)throw new Error("The active account changed. Upload cancelled.");
+        if(client!==supabase||userId!==artistUserId)throw new Error("The active account changed. Upload cancelled.");
         const videoUrl=client.storage.from("fun-vault-videos").getPublicUrl(uploadedPath).data?.publicUrl;
         if(!videoUrl)throw new Error("Video uploaded, but its URL could not be created.");
         const {error:insertError}=await client.from("fun_vault_videos").insert({title,description,video_url:videoUrl,thumbnail_url:"",is_published:isPublished});
@@ -1033,8 +1033,8 @@ async function saveFunVaultVideo() {
 }
 
 async function deleteFunVaultVideo(videoId) {
-    if(!videoId||!developerUserId||!confirm("Delete this Fun Vault video?"))return;
-    const client=supabase,userId=developerUserId;
+    if(!videoId||!artistUserId||!confirm("Delete this Fun Vault video?"))return;
+    const client=supabase,userId=artistUserId;
     try{
         const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
         if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
@@ -1042,7 +1042,7 @@ async function deleteFunVaultVideo(videoId) {
         if(videoError)throw videoError;
         const {error:deleteError}=await client.from("fun_vault_videos").delete().eq("id",videoId);
         if(deleteError)throw deleteError;
-        if(client!==supabase||userId!==developerUserId)return;
+        if(client!==supabase||userId!==artistUserId)return;
         const marker="/storage/v1/object/public/fun-vault-videos/",url=video?.video_url||"";
         if(url.includes(marker)){const path=decodeURIComponent(url.split(marker)[1]);const {error:storageError}=await client.storage.from("fun-vault-videos").remove([path]);if(storageError)console.warn("Deleted video record but could not remove storage file:",storageError);}
         await loadFunVaultVideos(client,userId);
@@ -1054,26 +1054,26 @@ window.saveFunVaultVideo = saveFunVaultVideo;
 window.deleteFunVaultVideo = deleteFunVaultVideo;
 
 
-async function loadDeveloperProfile(client = supabase, userId = developerUserId) {
+async function loadartistProfile(client = supabase, userId = artistUserId) {
     const displayNameInput = document.getElementById("profile-display-name");
     const bioInput = document.getElementById("profile-bio");
     if (!displayNameInput || !bioInput || !client || !userId) return;
     try {
         const { data: profile, error } = await client.from("profiles")
             .select("display_name, bio, avatar_url, role").eq("user_id", userId).single();
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         if (error) throw error;
-        if (!["artist", "developer"].includes(profile.role)) return;
+        if (!profile.role === "artist") return;
         displayNameInput.value = profile.display_name || "";
         bioInput.value = profile.bio || "";
-        updateDeveloperAvatar(profile.avatar_url || "");
+        updateartistAvatar(profile.avatar_url || "");
         await loadSocialLinksEditor(userId, client);
-    } catch (error) { if (client === supabase && userId === developerUserId) console.error("Load developer profile error:", error); }
+    } catch (error) { if (client === supabase && userId === artistUserId) console.error("Load artist profile error:", error); }
 }
 
-function updateDeveloperAvatar(url) {
-    const image = document.getElementById("developer-profile-avatar");
-    const placeholder = document.getElementById("developer-profile-avatar-placeholder");
+function updateartistAvatar(url) {
+    const image = document.getElementById("artist-profile-avatar");
+    const placeholder = document.getElementById("artist-profile-avatar-placeholder");
 
     if (!image || !placeholder) return;
 
@@ -1133,7 +1133,7 @@ async function loadSocialLinksEditor(userId, client = supabase) {
         const { data: links, error } = await client.from("profile_social_links")
             .select("id, platform_name, profile_url").eq("profile_user_id", userId)
             .order("created_at", { ascending: true });
-        if (client !== supabase || userId !== developerUserId) return false;
+        if (client !== supabase || userId !== artistUserId) return false;
         if (error) throw error;
         container.innerHTML = "";
         if (!links?.length) addSocialLinkField();
@@ -1141,12 +1141,12 @@ async function loadSocialLinksEditor(userId, client = supabase) {
         socialLinksEditorLoadedForUser = userId;
         return true;
     } catch (error) {
-        if (client === supabase && userId === developerUserId) console.error("Load social links error:", error);
+        if (client === supabase && userId === artistUserId) console.error("Load social links error:", error);
         return false;
     }
 }
 
-async function saveDeveloperProfile() {
+async function saveartistProfile() {
     const client = supabase;
     const displayNameInput = document.getElementById("profile-display-name");
     const bioInput = document.getElementById("profile-bio");
@@ -1157,16 +1157,16 @@ async function saveDeveloperProfile() {
     const bio = bioInput?.value.trim() || "";
     if (!displayName) { if (message) message.textContent = "Please enter a display name."; return; }
     if (button) { button.disabled = true; button.textContent = "Saving..."; }
-    const stillActive = () => client === supabase && !!developerUserId;
+    const stillActive = () => client === supabase && !!artistUserId;
     try {
         const { data: { user }, error: userError } = await client.auth.getUser();
         if (userError) throw userError;
         const userId = user?.id;
-        if (!userId || userId !== developerUserId) throw new Error("Artist session not found. Please sign in again.");
+        if (!userId || userId !== artistUserId) throw new Error("Artist session not found. Please sign in again.");
         const { data: currentProfile, error: currentError } = await client.from("profiles")
             .select("avatar_url, role").eq("user_id", userId).single();
         if (currentError) throw currentError;
-        if (!["artist", "developer"].includes(currentProfile?.role)) throw new Error("Artist access is required to edit this profile.");
+        if (!["artist", "artist"].includes(currentProfile?.role)) throw new Error("Artist access is required to edit this profile.");
         const access = await getArtistAccessState(client);
         if (!access.has_artist_access) throw new Error("An active Artist subscription is required to edit this profile.");
         let avatarUrl = currentProfile.avatar_url || "";
@@ -1187,7 +1187,7 @@ async function saveDeveloperProfile() {
         if (profileError) throw profileError;
         if (!stillActive()) return;
         if (socialLinksEditorLoadedForUser !== userId) {
-            updateDeveloperAvatar(avatarUrl);
+            updateartistAvatar(avatarUrl);
             if (message) message.textContent = "Profile details saved. Social links were left unchanged because they could not be loaded safely.";
             if (avatarFileInput) avatarFileInput.value = "";
             return;
@@ -1215,11 +1215,11 @@ async function saveDeveloperProfile() {
             if (deleteError) throw new Error("Profile saved and new links added, but some previous links could not be replaced.");
         }
         if (!stillActive()) return;
-        updateDeveloperAvatar(avatarUrl);
+        updateartistAvatar(avatarUrl);
         if (message) message.textContent = "Profile saved successfully!";
         if (avatarFileInput) avatarFileInput.value = "";
     } catch (error) {
-        console.error("Save developer profile error:", error);
+        console.error("Save artist profile error:", error);
         if (message && client === supabase) message.textContent = error.message || "Could not save the profile.";
     } finally {
         if (button) { button.disabled = false; button.textContent = "Save Profile"; }
@@ -1318,10 +1318,10 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     const role = activeRole || activeAccount?.role || null;
     if (activeUserId && role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (activeUserId && (role === "artist" || role === "developer")) {
+    if (activeUserId && (role === "artist" || role === "artist")) {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
     }
-    if (activeUserId && (role === "artist" || role === "developer") && artistDashboardButton) {
+    if (activeUserId && (role === "artist" || role === "artist") && artistDashboardButton) {
         const { data: access } = await supabase.functions.invoke("check-artist-subscription");
         if (access?.has_artist_access) artistDashboardButton.style.display = "block";
     }
@@ -1335,7 +1335,7 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
         const name = document.createElement("strong");
         name.textContent = account.display_name || account.email || "Eden Music Account";
         const meta = document.createElement("small");
-        const roleLabel = account.role === "developer" ? "Developer account" : account.role === "artist" ? "Artist account" : account.role === "fan" ? "Fan account" : "Eden Music account";
+        const roleLabel = account.role === "artist" ? "artist account" : account.role === "artist" ? "Artist account" : account.role === "fan" ? "Fan account" : "Eden Music account";
         meta.textContent = (account.email || "") + " · " + roleLabel;
         details.append(name, meta);
         row.appendChild(details);
@@ -1505,7 +1505,7 @@ async function loadPublicProfile(targetUserId = null) {
     } else {
         const { data, error } = await client.from("profiles")
             .select("user_id, username, display_name, bio, avatar_url, role")
-            .eq("role", "developer").limit(1).maybeSingle();
+            .eq("role", "artist").limit(1).maybeSingle();
         if (client !== supabase || loadId !== publicProfileLoadId) return;
         if (error) console.error("Public artist profile error:", error);
         profile = data || null;
@@ -1532,10 +1532,10 @@ async function loadPublicProfile(targetUserId = null) {
     const placeholder = document.getElementById("public-profile-avatar-placeholder");
     const roleLabel = document.getElementById("public-profile-role");
 
-    if (name) name.textContent = profile.display_name || ((profile.role === "developer" || profile.role === "artist") ? "Eden" : "Eden Music Member");
+    if (name) name.textContent = profile.display_name || ((profile.role === "artist") ? "Eden" : "Eden Music Member");
     if (username) username.textContent = profile.username ? "@" + profile.username : "";
     if (bio) bio.textContent = profile.bio || "";
-    if (roleLabel) roleLabel.textContent = (profile.role === "developer" || profile.role === "artist") ? "Artist" : profile.role === "fan" ? "Fan" : "Member";
+    if (roleLabel) roleLabel.textContent = (profile.role === "artist") ? "Artist" : profile.role === "fan" ? "Fan" : "Member";
 
     if (avatar && placeholder) {
         if (profile.avatar_url) {
@@ -1592,11 +1592,11 @@ async function loadPublicProfile(targetUserId = null) {
         }
     }
 
-    if (socialSection) socialSection.style.display = (["artist", "developer"].includes(profile.role) ? "block" : "none");
+    if (socialSection) socialSection.style.display = (profile.role === "artist" ? "block" : "none");
 
     if (socialContainer) {
         socialContainer.innerHTML = "";
-        if (["artist", "developer"].includes(profile.role)) {
+        if (profile.role === "artist") {
             const { data: links, error: linksError } = await client.from("profile_social_links")
                 .select("platform_name, profile_url").eq("profile_user_id", profile.user_id)
                 .order("created_at", { ascending: true });
@@ -1851,7 +1851,7 @@ async function searchAccounts() {
         type: "Account",
         title: item.display_name || "Eden Music Member",
         subtitle: (item.username ? "@" + item.username : "No username") + " · " +
-            ((item.role === "developer" || item.role === "artist") ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
+            ((item.role === "artist" || item.role === "artist") ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
         image: item.avatar_url,
         action: async () => {
             closeGlobalSearch();
@@ -1941,12 +1941,12 @@ window.closeGlobalSearch = closeGlobalSearch;
 window.clearGlobalSearch = clearGlobalSearch;
 
 
-window.loadDeveloperProfile = loadDeveloperProfile;
-window.saveDeveloperProfile = saveDeveloperProfile;
+window.loadartistProfile = loadartistProfile;
+window.saveartistProfile = saveartistProfile;
 window.addSocialLinkField = addSocialLinkField;
 
-window.loadDeveloperProfile = loadDeveloperProfile;
-window.saveDeveloperProfile = saveDeveloperProfile;
+window.loadartistProfile = loadartistProfile;
+window.saveartistProfile = saveartistProfile;
 window.addSocialLinkField = addSocialLinkField;
 
 
@@ -1973,14 +1973,14 @@ function closeProfileScreen() {
 
 window.closeProfileScreen = closeProfileScreen;
 
-async function openDeveloperDashboard() {
+async function openartistDashboard() {
     const dashboard = document.getElementById("artist-dashboard");
     if (!dashboard) return;
 
-    const authorized = await restoreDeveloperDashboard();
+    const authorized = await restoreartistDashboard();
 
     if (!authorized) {
-        showMessage("An active Artist subscription or Developer access is required.");
+        showMessage("An active Artist subscription or artist access is required.");
         return;
     }
 
@@ -1997,9 +1997,9 @@ async function openDeveloperDashboard() {
     }
 }
 
-window.openDeveloperDashboard = openDeveloperDashboard;
+window.openartistDashboard = openartistDashboard;
 
-function closeDeveloperDashboard() {
+function closeartistDashboard() {
     const dashboard = document.getElementById("artist-dashboard");
     if (dashboard) {
         dashboard.style.display = "none";
@@ -2013,20 +2013,20 @@ function closeDeveloperDashboard() {
     }
 }
 
-window.closeDeveloperDashboard = closeDeveloperDashboard;
+window.closeartistDashboard = closeartistDashboard;
 
-async function developerLogout() {
+async function artistLogout() {
     const client = supabase;
     try {
         const { error } = await client.auth.signOut();
         if (error) throw error;
         if (client !== supabase) return;
-        developerUserId = null;
+        artistUserId = null;
         toggleProfileMoreOptions(false);
         await refreshActiveAccountUI();
-    } catch (error) { console.error("Developer logout error:", error); showMessage("Could not sign out of this account."); }
+    } catch (error) { console.error("artist logout error:", error); showMessage("Could not sign out of this account."); }
 }
-window.developerLogout = developerLogout;
+window.artistLogout = artistLogout;
 
 async function saveEditedLyrics() {
     const editor = document.getElementById("lyrics-editor");
@@ -2035,7 +2035,7 @@ async function saveEditedLyrics() {
     const button = document.getElementById("save-lyrics-button");
     if (!editor || !lyricsInput) return;
     const client = supabase;
-    const userId = developerUserId;
+    const userId = artistUserId;
     const songId = editor.dataset.songId;
     if (!songId || !userId) { if (message) message.textContent = "No authorised artist session or song selected."; return; }
     if (button) { button.disabled = true; button.textContent = "Saving..."; }
@@ -2045,9 +2045,9 @@ async function saveEditedLyrics() {
         if (client !== supabase || user?.id !== userId) throw new Error("The active account changed. Please retry.");
         const { error } = await client.from("song").update({ lyrics: lyricsInput.value }).eq("id", songId);
         if (error) throw error;
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         if (message) message.textContent = "Lyrics saved successfully!";
-        await loadDeveloperReleases(client, userId);
+        await loadartistReleases(client, userId);
         await loadSongsFromSupabase();
     } catch (error) {
         console.error("Save edited lyrics error:", error);
@@ -2076,7 +2076,7 @@ window.saveEditedLyrics = saveEditedLyrics;
 window.cancelLyricsEdit = cancelLyricsEdit;
 
 async function editSong(songId) {
-    const client=supabase,userId=developerUserId;
+    const client=supabase,userId=artistUserId;
     const editor=document.getElementById("song-editor"),titleElement=document.getElementById("song-editor-title");
     const titleInput=document.getElementById("edit-song-title"),artistInput=document.getElementById("edit-song-artist");
     const audioInput=document.getElementById("edit-song-audio"),coverInput=document.getElementById("edit-song-cover");
@@ -2089,7 +2089,7 @@ async function editSong(songId) {
         if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
         const {data:song,error}=await client.from("song").select("id,title,artist,lyrics").eq("id",songId).single();
         if(error)throw error;
-        if(client!==supabase||userId!==developerUserId)return;
+        if(client!==supabase||userId!==artistUserId)return;
         editor.dataset.songId=song.id;
         if(titleElement)titleElement.textContent="Edit Song — "+song.title;
         titleInput.value=song.title||"";artistInput.value=song.artist||"Eden";lyricsInput.value=song.lyrics||"";
@@ -2102,7 +2102,7 @@ async function editSong(songId) {
 window.editSong = editSong;
 
 async function saveEditedSong() {
-    const client = supabase, userId = developerUserId;
+    const client = supabase, userId = artistUserId;
     const editor = document.getElementById("song-editor");
     const titleInput = document.getElementById("edit-song-title");
     const artistInput = document.getElementById("edit-song-artist");
@@ -2154,7 +2154,7 @@ async function saveEditedSong() {
                 audio.load();
             });
         }
-        if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Please retry.");
+        if (client !== supabase || userId !== artistUserId) throw new Error("The active account changed. Please retry.");
         const { error: updateError } = await client.from("song").update(updateData).eq("id", songId);
         if (updateError) throw updateError;
         uploadedPaths.length = 0;
@@ -2162,7 +2162,7 @@ async function saveEditedSong() {
         if (audioInput) audioInput.value = "";
         if (coverInput) coverInput.value = "";
         if (videoInput) videoInput.value = "";
-        await loadDeveloperReleases(client, userId);
+        await loadartistReleases(client, userId);
         await loadSongsFromSupabase();
     } catch (error) {
         console.error("Save edited song error:", error);
@@ -2556,7 +2556,7 @@ async function loginFanAccount() {
             profile = newProfile;
         }
 
-        if (!["fan", "artist", "developer"].includes(profile.role)) {
+        if (!["fan", "artist", "artist"].includes(profile.role)) {
             if (pendingClient) await cancelEdenAccountLogin(client);
             if (message) message.textContent = "This account is not registered as a fan account.";
             return;
@@ -2607,7 +2607,7 @@ async function loadFanAccount(sessionOverride = undefined) {
         return;
     }
 
-    if (!profile || !["fan", "artist", "developer"].includes(profile.role)) {
+    if (!profile || !["fan", "artist", "artist"].includes(profile.role)) {
         showFanLogin();
         return;
     }
@@ -2753,7 +2753,7 @@ async function openFanVault() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-    if (error || !profile || !["fan", "developer"].includes(profile.role)) {
+    if (error || !profile || !["fan", "artist"].includes(profile.role)) {
         openFanAccountScreen();
         return;
     }
@@ -2803,7 +2803,7 @@ async function openFanAccountScreen() {
             .eq("user_id", session.user.id)
             .maybeSingle();
 
-        if (profile?.role === "fan" || profile?.role === "artist" || profile?.role === "developer") {
+        if (profile?.role === "fan" || profile?.role === "artist" || profile?.role === "artist") {
             await openFanVault();
             return;
         }
@@ -3666,9 +3666,9 @@ window.startMerchPreorder = startMerchPreorder;
 
 /* ================= STAGE 4 — MERCHANDISE MANAGEMENT ================= */
 
-async function loadDeveloperMerchandise() {
-    const container = document.getElementById("developer-merch-list");
-    const userId = developerUserId, client = supabase;
+async function loadartistMerchandise() {
+    const container = document.getElementById("artist-merch-list");
+    const userId = artistUserId, client = supabase;
     if (!container || !userId) return;
     const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
     if (profileError) { container.textContent = "Could not load merchandise."; return; }
@@ -3676,7 +3676,7 @@ async function loadDeveloperMerchandise() {
         .select("id, name, description, price, currency, image_url, stock, is_preorder, is_available, owner_id");
     if (profile.role === "artist") query = query.eq("owner_id", userId);
     const { data: merch, error } = await query;
-    if (client !== supabase || userId !== developerUserId) return;
+    if (client !== supabase || userId !== artistUserId) return;
     if (error) {
         console.error("Load dashboard merchandise error:", error);
         container.innerHTML = '<p class="dashboard-empty">Could not load merchandise.</p>';
@@ -3687,7 +3687,7 @@ async function loadDeveloperMerchandise() {
         return;
     }
     container.innerHTML = merch.map(item => `
-        <article class="developer-release-card">
+        <article class="artist-release-card">
             <div><span class="eyebrow">${item.is_available ? "AVAILABLE" : "HIDDEN"}</span>
                 <h4>${escapeHtml(item.name)}</h4><p>${escapeHtml(item.description || "")}</p>
                 <small>${escapeHtml(item.currency)} ${Number(item.price).toLocaleString()} • Stock: ${item.stock ?? 0}</small>
@@ -3716,7 +3716,7 @@ async function createMerchandise() {
     }
 
     const safeName = imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-    const imagePath = developerUserId + "/merchandise/" + Date.now() + "_" + safeName;
+    const imagePath = artistUserId + "/merchandise/" + Date.now() + "_" + safeName;
 
     const { error: imageUploadError } = await supabase
         .storage
@@ -3762,7 +3762,7 @@ async function createMerchandise() {
 
     clearMerchandiseForm();
 
-    await loadDeveloperMerchandise();
+    await loadartistMerchandise();
     await loadFanVaultMerchandise();
 }
 
@@ -3803,7 +3803,7 @@ const merchImageFile = document.getElementById("merch-image-file");
 if (merchImageFile) merchImageFile.value = "";
 
     const button = document.querySelector(
-        '#developer-merch-controls button[onclick="createMerchandise()"]'
+        '#artist-merch-controls button[onclick="createMerchandise()"]'
     );
 
     if (button) {
@@ -3811,7 +3811,7 @@ if (merchImageFile) merchImageFile.value = "";
         button.onclick = () => updateMerchandise(merchId);
     }
 
-    document.getElementById("developer-merch-controls")
+    document.getElementById("artist-merch-controls")
         ?.scrollIntoView({ behavior: "smooth" });
 }
 
@@ -3860,7 +3860,7 @@ async function updateMerchandise(merchId) {
     if (imageFile) {
         const safeName =
             imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-        const imagePath = developerUserId + "/merchandise/" + Date.now() + "_" + safeName;
+        const imagePath = artistUserId + "/merchandise/" + Date.now() + "_" + safeName;
 
         const { error: imageUploadError } = await supabase
             .storage
@@ -3925,7 +3925,7 @@ async function updateMerchandise(merchId) {
     clearMerchandiseForm();
 
     const button = document.querySelector(
-        "#developer-merch-controls button"
+        "#artist-merch-controls button"
     );
 
     if (button) {
@@ -3933,7 +3933,7 @@ async function updateMerchandise(merchId) {
         button.onclick = createMerchandise;
     }
 
-    await loadDeveloperMerchandise();
+    await loadartistMerchandise();
     await loadFanVaultMerchandise();
 }
 async function deleteMerchandise(merchId) {
@@ -3973,7 +3973,7 @@ async function deleteMerchandise(merchId) {
                 "Merchandise has existing orders, so it was hidden instead.";
         }
 
-        await loadDeveloperMerchandise();
+        await loadartistMerchandise();
         await loadFanVaultMerchandise();
         return;
     }
@@ -3995,16 +3995,16 @@ async function deleteMerchandise(merchId) {
         message.textContent = "Merchandise deleted.";
     }
 
-    await loadDeveloperMerchandise();
+    await loadartistMerchandise();
     await loadFanVaultMerchandise();
 }
-window.loadDeveloperMerchandise = loadDeveloperMerchandise;
+window.loadartistMerchandise = loadartistMerchandise;
 window.createMerchandise = createMerchandise;
 window.editMerchandise = editMerchandise;
 window.updateMerchandise = updateMerchandise;
 window.deleteMerchandise = deleteMerchandise;
 
-loadDeveloperMerchandise();
+loadartistMerchandise();
 
 /* ================= STAGE 4 — LINKED ACCOUNT CONTENT ================= */
 
@@ -4036,7 +4036,7 @@ async function loadLinkedAccountContent() {
     if (status) status.textContent = `${data.length} linked video(s) found.`;
 
     container.innerHTML = data.map(item => `
-        <article class="developer-release-card">
+        <article class="artist-release-card">
             <div>
                 <span class="eyebrow">${item.platform.toUpperCase()} • ${item.status.toUpperCase()}</span>
                 <h4>${item.title || "Untitled video"}</h4>
@@ -6281,17 +6281,17 @@ document.addEventListener(
     }
 );
 
-async function restoreDeveloperDashboard() {
+async function restoreartistDashboard() {
     const client = supabase;
     const { data: { session }, error } = await client.auth.getSession();
     if (error || client !== supabase || !session?.user) {
-        if (client === supabase) await checkDeveloperSession(null);
+        if (client === supabase) await checkartistSession(null);
         return false;
     }
-    return await checkDeveloperSession(session);
+    return await checkartistSession(session);
 }
 
-window.restoreDeveloperDashboard = restoreDeveloperDashboard;
+window.restoreartistDashboard = restoreartistDashboard;
 async function openNotifications() {
     const screen = document.getElementById("notifications-screen");
     const list = document.getElementById("notifications-list");
@@ -6481,7 +6481,7 @@ async function updateNotificationAccountLabel() {
         return;
     }
 
-    if (profile.role === "artist" || profile.role === "developer") {
+    if (profile.role === "artist") {
         label.textContent = "Artist account • " + (profile.display_name || "Eden");
         return;
     }
@@ -7436,7 +7436,7 @@ async function uploadEdenLauncherIcon(file, round = false) {
 window.uploadEdenLauncherIcon =
     uploadEdenLauncherIcon;
 
-function setupEdenLauncherIconDeveloperControls() {
+function setupEdenLauncherIconartistControls() {
     const config = window.EDEN_LAUNCHER_ICON_CONFIG;
 
     if (!config) return;
@@ -7546,7 +7546,7 @@ function setupEdenLauncherIconDeveloperControls() {
 async function initializeEdenAppAssets() {
     await loadEdenLauncherIconConfig();
 
-    setupEdenLauncherIconDeveloperControls();
+    setupEdenLauncherIconartistControls();
 
     await getEdenCloudStorageUsage();
 
@@ -7626,7 +7626,7 @@ async function createFanVaultEvent() {
             imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
 
         const imagePath =
-            developerUserId + "/events/" + Date.now() + "_" + safeName;
+            artistUserId + "/events/" + Date.now() + "_" + safeName;
 
         const { error: imageUploadError } = await supabase
             .storage
@@ -7831,7 +7831,7 @@ async function loadLinkedSocialAccounts() {
 
     container.innerHTML = data?.length
         ? data.map(account => `
-            <div class="developer-release-card">
+            <div class="artist-release-card">
                 <div>
                     <span class="eyebrow">${account.platform.toUpperCase()}</span>
                     <strong>${account.account_username || account.account_url}</strong>
@@ -7849,43 +7849,43 @@ loadLinkedSocialAccounts();
 
 /* ================= ARTIST DASHBOARD SECTION NAVIGATION ================= */
 
-const developerDashboardSections = {
+const artistDashboardSections = {
     songs: {
-        id: "developer-dashboard-section-songs",
+        id: "artist-dashboard-section-songs",
         title: "Song Management"
     },
     videos: {
-        id: "developer-dashboard-section-videos",
+        id: "artist-dashboard-section-videos",
         title: "Video Management"
     },
     linked: {
-        id: "developer-dashboard-section-linked",
+        id: "artist-dashboard-section-linked",
         title: "Linked Account Content"
     },
     live: {
-        id: "developer-dashboard-section-live",
+        id: "artist-dashboard-section-live",
         title: "Live Event Management"
     },
     merch: {
-        id: "developer-dashboard-section-merch",
+        id: "artist-dashboard-section-merch",
         title: "Merchandise Management"
     },
     profile: {
-        id: "developer-dashboard-section-profile",
+        id: "artist-dashboard-section-profile",
         title: "Profile Editing"
     }
 };
 
-function openDeveloperDashboardSection(sectionName) {
-    const section = developerDashboardSections[sectionName];
+function openartistDashboardSection(sectionName) {
+    const section = artistDashboardSections[sectionName];
     if (!section) return;
 
-    const menu = document.getElementById("developer-dashboard-menu");
-    const header = document.getElementById("developer-dashboard-header");
-    const back = document.getElementById("developer-dashboard-back");
-    const title = document.getElementById("developer-dashboard-section-title");
+    const menu = document.getElementById("artist-dashboard-menu");
+    const header = document.getElementById("artist-dashboard-header");
+    const back = document.getElementById("artist-dashboard-back");
+    const title = document.getElementById("artist-dashboard-section-title");
 
-    Object.values(developerDashboardSections).forEach(item => {
+    Object.values(artistDashboardSections).forEach(item => {
         const element = document.getElementById(item.id);
         if (element) element.classList.remove("active");
     });
@@ -7904,12 +7904,12 @@ function openDeveloperDashboardSection(sectionName) {
     });
 }
 
-function closeDeveloperDashboardSection() {
-    const menu = document.getElementById("developer-dashboard-menu");
-    const header = document.getElementById("developer-dashboard-header");
-    const back = document.getElementById("developer-dashboard-back");
+function closeartistDashboardSection() {
+    const menu = document.getElementById("artist-dashboard-menu");
+    const header = document.getElementById("artist-dashboard-header");
+    const back = document.getElementById("artist-dashboard-back");
 
-    Object.values(developerDashboardSections).forEach(item => {
+    Object.values(artistDashboardSections).forEach(item => {
         const element = document.getElementById(item.id);
         if (element) element.classList.remove("active");
     });
@@ -7924,13 +7924,13 @@ function closeDeveloperDashboardSection() {
     });
 }
 
-window.openDeveloperDashboardSection = openDeveloperDashboardSection;
-window.closeDeveloperDashboardSection = closeDeveloperDashboardSection;
+window.openartistDashboardSection = openartistDashboardSection;
+window.closeartistDashboardSection = closeartistDashboardSection;
 
 
 async function loadFanVaultDashboardEvents() {
     const container = document.getElementById("fan-vault-dashboard-events");
-    const userId = developerUserId, client = supabase;
+    const userId = artistUserId, client = supabase;
     if (!container || !userId) return;
     try {
         const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
@@ -7940,7 +7940,7 @@ async function loadFanVaultDashboardEvents() {
             .gte("event_date", new Date().toISOString()).order("event_date", { ascending: true });
         if (profile.role === "artist") query = query.eq("owner_id", userId);
         const { data, error } = await query;
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         if (error) throw error;
         if (!data?.length) { container.innerHTML = '<p class="dashboard-empty">No upcoming events yet.</p>'; return; }
         container.innerHTML = data.map(event => {
@@ -7959,7 +7959,7 @@ async function loadFanVaultDashboardEvents() {
             </div></div>`;
         }).join("");
     } catch (error) {
-        if (client !== supabase || userId !== developerUserId) return;
+        if (client !== supabase || userId !== artistUserId) return;
         console.error("EDEN DASHBOARD UPCOMING EVENTS ERROR:", error);
         container.innerHTML = '<p class="dashboard-empty">Unable to load upcoming events.</p>';
     }
@@ -8176,7 +8176,7 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
     const plansList = document.getElementById("artist-subscription-plan-list");
     const message = document.getElementById("artist-subscription-message");
     if (!section || !profile || !client) return;
-    if (profile.role === "developer") { section.style.display = "none"; return; }
+    if (profile.role === "artist") { section.style.display = "none"; return; }
     section.style.display = "block";
     if (plansList) plansList.replaceChildren();
     if (message) message.textContent = "Loading subscription information...";
