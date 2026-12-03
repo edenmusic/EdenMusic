@@ -8154,6 +8154,7 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
     const plansList = document.getElementById("artist-subscription-plan-list");
     const message = document.getElementById("artist-subscription-message");
     if (!section || !profile || !client) return;
+    if (profile.role === "developer") { section.style.display = "none"; return; }
     section.style.display = "block";
     if (plansList) plansList.replaceChildren();
     if (message) message.textContent = "Loading subscription information...";
