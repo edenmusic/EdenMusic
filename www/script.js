@@ -1,5 +1,5 @@
 import { EDEN_APP_ASSETS } from "./app-assets-config.js";
-import { supabase, onEdenAuthStateChange, beginEdenAccountLogin, getPendingEdenAccountLoginClient, completeEdenAccountLogin } from './supabase.js';
+import { supabase, onEdenAuthStateChange, beginEdenAccountLogin, getPendingEdenAccountLoginClient, completeEdenAccountLogin, cancelEdenAccountLogin } from './supabase.js';
 window.EDEN_APP_ASSETS = EDEN_APP_ASSETS;
 
 // Initialization
@@ -358,7 +358,16 @@ function showArtistAuthPanel(panelId) {
     });
 }
 
-function showArtistLogin() { showArtistAuthPanel("artist-login-panel"); }
+function showArtistLogin() {
+    const dashboard = document.getElementById("artist-dashboard");
+    if (dashboard) {
+        dashboard.style.display = "block";
+        dashboard.classList.add("login-required");
+    }
+    const loginContainer = document.getElementById("developer-login");
+    if (loginContainer) loginContainer.style.display = "flex";
+    showArtistAuthPanel("artist-login-panel");
+}
 function showArtistRegister() { showArtistAuthPanel("artist-register-panel"); }
 function showArtistForgotPassword() {
     const email = document.getElementById("developer-email")?.value.trim();
@@ -463,21 +472,24 @@ async function developerLogin() {
     const button = document.getElementById("developer-login-button");
     const email = emailInput?.value.trim();
     const password = passwordInput?.value;
-    if (!email || !password) { if (message) message.textContent = "Enter your email and password."; return; }
+
+    if (!email || !password) {
+        if (message) message.textContent = "Enter your email and password.";
+        return;
+    }
     if (button) { button.disabled = true; button.textContent = "Signing in..."; }
+
     try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        if (pendingClient) {
-            const activation = await completeEdenAccountLogin(client, data.user.id);
-            if (activation?.error) throw activation.error;
-        }
-        if (client !== supabase) return;
-        const user = data.user;
+        const user = data?.user;
+        if (!user) throw new Error("Sign in did not return an account.");
+
         let { data: profile, error: profileError } = await client.from("profiles")
-            .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
+            .select("user_id, role, display_name, avatar_url")
+            .eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
-        if (client !== supabase) return;
+
         if (!profile) {
             const suggestedName = user.user_metadata?.display_name || user.email?.split("@")[0] || "Artist";
             const { data: pendingProfile, error: createError } = await client.from("profiles")
@@ -486,14 +498,23 @@ async function developerLogin() {
             if (createError) throw createError;
             profile = pendingProfile;
         }
-        if (client !== supabase) return;
+
         if (profile.role !== "developer") {
+            if (pendingClient) await cancelEdenAccountLogin(client);
             if (message) message.textContent = profile.role === "fan"
-                ? "This is a Fan Account. Use Add Artist Account with an authorised artist account to access the dashboard."
+                ? "This is a Fan Account. Use Add Fan Account to add it to the Account Centre."
                 : "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves it.";
-            await refreshActiveAccountUI();
             return;
         }
+
+        if (pendingClient) {
+            const activation = await completeEdenAccountLogin(client, user.id);
+            if (activation?.error) throw activation.error;
+        } else if (client !== supabase) {
+            return;
+        }
+
+        if (client !== supabase) return;
         developerUserId = user.id;
         await window.saveEdenAccount?.(user, profile, client);
         if (client !== supabase) return;
@@ -1385,8 +1406,9 @@ async function addAnotherAccount(role) {
 
     // Preserve the current account and give the new login its own persistent auth client.
     if (session?.user) await window.saveEdenAccount?.(session.user);
-    if (role === "developer") beginEdenAccountLogin({ deferActivation: true });
-    else beginEdenAccountLogin();
+    // Keep the current account active for both account types until the new
+    // credentials are verified and the account role is accepted.
+    beginEdenAccountLogin();
 
     closeProfileScreen();
 
@@ -2627,12 +2649,12 @@ async function registerFanAccount() {
 }
 
 async function loginFanAccount() {
-    const client = supabase;
+    const pendingClient = getPendingEdenAccountLoginClient();
+    const client = pendingClient || supabase;
     const emailInput = document.getElementById("fan-login-email");
     const passwordInput = document.getElementById("fan-login-password");
     const message = document.getElementById("fan-login-message");
     const button = document.getElementById("fan-login-button");
-
     const email = emailInput?.value.trim();
     const password = passwordInput?.value;
 
@@ -2640,119 +2662,53 @@ async function loginFanAccount() {
         if (message) message.textContent = "Enter your email and password.";
         return;
     }
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = "Signing in...";
-    }
+    if (button) { button.disabled = true; button.textContent = "Signing in..."; }
 
     try {
-    const { data, error } = await client.auth.signInWithPassword({
-        email,
-        password
-    });
-    if (client !== supabase) return;
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        const user = data?.user;
+        if (!user) throw new Error("Login failed.");
 
-    if (error) {
-        console.error("Fan login error:", error);
-
-        if (message) {
-            message.textContent = error.message;
-        }
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Sign In";
-        }
-
-        return;
-    }
-
-    const user = data?.user;
-
-    if (!user) {
-        if (message) {
-            message.textContent = "Login failed.";
-        }
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Sign In";
-        }
-
-        return;
-    }
-    let { data: profile, error: profileError } = await client
-        .from("profiles")
-        .select("user_id, display_name, avatar_url, role")
-        .eq("user_id", user.id)
-        .maybeSingle();
-    if (client !== supabase) return;
-
-    if (profileError) {
-        console.error("Fan profile lookup error:", profileError);
-
-        if (message) message.textContent = "Could not check your fan profile.";
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Sign In";
-        }
-
-        return;
-    }
-
-    if (!profile) {
-        const displayName = user.email?.split("@")[0] || "Fan";
-
-        const { data: newProfile, error: createProfileError } = await client
+        let { data: profile, error: profileError } = await client
             .from("profiles")
-            .insert({
-                user_id: user.id,
-                display_name: displayName,
-                bio: "",
-                avatar_url: "",
-                role: "fan"
-            })
             .select("user_id, display_name, avatar_url, role")
-            .single();
+            .eq("user_id", user.id)
+            .maybeSingle();
+        if (profileError) throw profileError;
 
-        if (createProfileError) {
-            console.error("Fan profile creation after login error:", createProfileError);
+        if (!profile) {
+            const displayName = user.email?.split("@")[0] || "Fan";
+            const { data: newProfile, error: createProfileError } = await client
+                .from("profiles")
+                .insert({
+                    user_id: user.id,
+                    display_name: displayName,
+                    bio: "",
+                    avatar_url: "",
+                    role: "fan"
+                })
+                .select("user_id, display_name, avatar_url, role")
+                .single();
+            if (createProfileError) throw createProfileError;
+            profile = newProfile;
+        }
 
-            if (message) message.textContent = "Your account is confirmed, but your fan profile could not be created.";
-
-            if (button) {
-                button.disabled = false;
-                button.textContent = "Sign In";
-            }
-
+        if (!["fan", "developer"].includes(profile.role)) {
+            if (pendingClient) await cancelEdenAccountLogin(client);
+            if (message) message.textContent = "This account is not registered as a fan account.";
             return;
         }
 
-        profile = newProfile;
-    }
-
-    if (!["fan", "developer"].includes(profile.role)) {
-        await client.auth.signOut();
-
-        if (message) message.textContent = "This account is not registered as a fan account.";
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Sign In";
+        if (pendingClient) {
+            const activation = await completeEdenAccountLogin(client, user.id);
+            if (activation?.error) throw activation.error;
         }
+        if (client !== supabase) return;
 
-        return;
-    }
-    if (passwordInput) passwordInput.value = "";
-
-    if (button) {
-        button.disabled = false;
-        button.textContent = "Sign In";
-    }
-
-    await refreshActiveAccountUI();
+        if (passwordInput) passwordInput.value = "";
+        await refreshActiveAccountUI();
+        if (message) message.textContent = "";
     } catch (error) {
         console.error("Fan sign-in error:", error);
         if (message) message.textContent = error.message || "Sign in failed. Check your details and try again.";
