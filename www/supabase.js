@@ -148,7 +148,15 @@ export function getSavedEdenAccounts() {
 export async function saveEdenAccount(user, profile = null, client = supabase) {
     if (!user?.id || !client) return;
     const { data: { session } } = await client.auth.getSession();
-    if (session?.user?.id === user.id) storeEdenSession(session, client === supabase);
+    if (session?.user?.id === user.id) {
+        const isActiveClient = client === supabase;
+        if (isActiveClient && activeStorageKey) {
+            const map = readStorageMap();
+            map[user.id] = activeStorageKey;
+            writeStorageMap(map);
+        }
+        storeEdenSession(session, isActiveClient);
+    }
     let accountProfile = profile;
     if (!accountProfile) {
         const { data } = await client.from("profiles")
