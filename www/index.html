@@ -880,14 +880,6 @@
 
 
 
-        <div id="artist-subscription-section" class="profile-section artist-subscription-section" style="display:none;">
-            <span class="eyebrow">ARTIST MEMBERSHIP</span>
-            <h3 id="artist-subscription-title">Become an Artist</h3>
-            <p id="artist-subscription-description">Choose an Artist subscription to unlock publishing and Artist tools.</p>
-            <div id="artist-subscription-plan-list" class="artist-subscription-plan-list"></div>
-            <p id="artist-subscription-message" class="fan-auth-message" aria-live="polite"></p>
-        </div>
-
         <p id="fan-account-message"></p>
     </div>
 
@@ -911,6 +903,31 @@
     </div>
 </section>
 
+<!-- ================= ARTIST SUBSCRIPTION SCREEN ================= -->
+<section id="artist-subscription-screen" class="artist-subscription-screen" style="display:none;" aria-label="Artist Subscription">
+    <div class="artist-subscription-screen-inner">
+        <button type="button" class="secondary-btn artist-subscription-back" onclick="closeArtistSubscriptionScreen()">← Back to More Options</button>
+        <span class="eyebrow">EDEN MUSIC MEMBERSHIP</span>
+        <h2>Artist Subscription</h2>
+        <p class="artist-subscription-intro">Choose a monthly plan to become an Artist, or renew your subscription to restore access to paid Artist features.</p>
+        <div class="artist-subscription-procedure">
+            <h3>How it works</h3>
+            <ol>
+                <li>Select one of the available monthly plans.</li>
+                <li>Complete your payment securely through Paystack.</li>
+                <li>Once payment is verified, your Fan account is automatically upgraded to Artist.</li>
+                <li>Your Artist status remains; if a subscription expires, paid Artist features pause until you renew.</li>
+            </ol>
+        </div>
+        <div id="artist-subscription-section" class="profile-section artist-subscription-section">
+            <h3 id="artist-subscription-title">Choose your Artist plan</h3>
+            <p id="artist-subscription-description">All plans are billed monthly.</p>
+            <div id="artist-subscription-plan-list" class="artist-subscription-plan-list"></div>
+            <p id="artist-subscription-message" class="fan-auth-message" aria-live="polite"></p>
+        </div>
+    </div>
+</section>
+
 <!-- ================= PUBLIC PROFILE SCREEN ================= -->
 <section id="profile-screen" class="profile-screen">
     <div class="profile-topbar">
@@ -919,6 +936,7 @@
             <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
             <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
                 <div class="profile-more-options-heading">MORE OPTIONS</div>
+                <button type="button" class="secondary-btn profile-menu-logout" onclick="openArtistSubscriptionScreen()">Artist Subscription</button>
                 <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openartistDashboard()" style="display:none;">Artist Dashboard</button>
                 <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
                     <span class="eyebrow">ACCOUNT CENTRE</span>
@@ -926,8 +944,7 @@
                     <p>Switch between your saved Eden Music accounts.</p>
                     <div id="account-centre-list" class="account-centre-list"></div>
                     <div class="account-centre-add-actions">
-                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
-                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('artist')">+ Add Artist Account</button>
+                        <button type="button" class="secondary-btn" onclick="addAnotherAccount()">+ Add Account</button>
                     </div>
                     <p id="account-centre-message" aria-live="polite"></p>
                 </div>
