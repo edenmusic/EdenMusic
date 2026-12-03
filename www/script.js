@@ -1303,7 +1303,7 @@ document.addEventListener("keydown", event => {
 
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
-remove dead account centre toggle functionasync function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
+async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
