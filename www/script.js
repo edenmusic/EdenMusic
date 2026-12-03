@@ -376,6 +376,16 @@ function showArtistLogin() {
     showArtistAuthPanel("artist-login-panel");
 }
 function showArtistRegister() {
+    let pendingClient = getPendingEdenAccountLoginClient();
+    if (!pendingClient) {
+        const saved = window.getSavedEdenAccounts?.() || [];
+        if (saved.length >= 7) {
+            const message = document.getElementById("account-centre-message");
+            if (message) message.textContent = "You can have a maximum of 7 accounts in the Account Centre.";
+            return;
+        }
+        beginEdenAccountLogin();
+    }
     const screen = document.getElementById("fan-account-screen");
     if (!screen) return;
     closeProfileScreen();
@@ -440,6 +450,12 @@ window.saveArtistNewPassword = saveArtistNewPassword;
 async function developerLogin() {
     let pendingClient = getPendingEdenAccountLoginClient();
     if (!pendingClient) {
+        const saved = window.getSavedEdenAccounts?.() || [];
+        if (saved.length >= 7) {
+            const message = document.getElementById("developer-login-message");
+            if (message) message.textContent = "You can have a maximum of 7 accounts in the Account Centre.";
+            return;
+        }
         // Never sign into an Artist account on top of the currently active Fan session.
         beginEdenAccountLogin();
         pendingClient = getPendingEdenAccountLoginClient();
@@ -481,7 +497,10 @@ async function developerLogin() {
         }
         if (pendingClient) {
             const activation = await completeEdenAccountLogin(client, user.id);
-            if (activation?.error) throw activation.error;
+            if (activation?.error) {
+                await cancelEdenAccountLogin(client);
+                throw activation.error;
+            }
         } else if (client !== supabase) return;
         if (client !== supabase) return;
         developerUserId = user.id;
@@ -2477,7 +2496,10 @@ async function registerFanAccount() {
         if (profileError) throw profileError;
         if (pendingClient) {
             const activation = await completeEdenAccountLogin(client, user.id);
-            if (activation?.error) throw activation.error;
+            if (activation?.error) {
+                await cancelEdenAccountLogin(client);
+                throw activation.error;
+            }
         }
         if (client !== supabase) return;
         await window.saveEdenAccount?.(user, { user_id: user.id, display_name: displayName, role: "fan", avatar_url: "" }, client);
