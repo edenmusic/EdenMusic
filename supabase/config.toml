@@ -40,3 +40,8 @@ entrypoint = "./functions/handle-artist-subscription-webhook/index.ts"
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/check-artist-subscription/index.ts"
+
+[functions.delete-eden-account]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/delete-eden-account/index.ts"
