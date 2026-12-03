@@ -3837,8 +3837,7 @@ async function updateMerchandise(merchId) {
     if (imageFile) {
         const safeName =
             imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-        const imagePath =
-            "merchandise/" + Date.now() + "_" + safeName;
+        const imagePath = developerUserId + "/merchandise/" + Date.now() + "_" + safeName;
 
         const { error: imageUploadError } = await supabase
             .storage
