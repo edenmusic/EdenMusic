@@ -27,9 +27,8 @@ Deno.serve(async (req) => {
       if (expiryError) throw expiryError;
       subscription.status = "expired";
     }
-    const staff = profile?.role === "developer";
-    const active = staff || (profile?.role === "artist" && subscription?.status === "active" && new Date(subscription.ends_at).getTime() > Date.now());
-    return respond({ success: true, role: profile?.role || null, is_staff: staff, has_artist_access: !!active, subscription: subscription || null });
+    const active = profile?.role === "artist" && subscription?.status === "active" && !!subscription.ends_at && new Date(subscription.ends_at).getTime() > Date.now();
+    return respond({ success: true, role: profile?.role || null, has_artist_access: !!active, subscription: subscription || null });
   } catch (error) {
     console.error("check-artist-subscription error:", error);
     return respond({ success: false, message: "Could not load subscription status." }, 500);
