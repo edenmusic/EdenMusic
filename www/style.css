@@ -899,17 +899,17 @@ button {
 }
 
 
-/* Developer dashboard content stays hidden until authentication succeeds. */
-#developer-dashboard-header,
-#developer-controls {
+/* artist dashboard content stays hidden until authentication succeeds. */
+#artist-dashboard-header,
+#artist-controls {
     display: none;
 }
 
-.artist-dashboard.login-required > :not(#developer-login):not(button) {
+.artist-dashboard.login-required > :not(#artist-login):not(button) {
     display: none !important;
 }
 
-.artist-dashboard.login-required #developer-login {
+.artist-dashboard.login-required #artist-login {
     display: flex !important;
 }
 
@@ -926,16 +926,16 @@ button {
     margin: 0 0 12px;
 }
 
-/* ================= DEVELOPER RELEASE LIBRARY ================= */
+/* ================= artist RELEASE LIBRARY ================= */
 
-.developer-release-list {
+.artist-release-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
     margin-top: 10px;
 }
 
-.developer-release-card {
+.artist-release-card {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -945,7 +945,7 @@ button {
     border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.developer-release-card img {
+.artist-release-card img {
     width: 64px;
     height: 64px;
     min-width: 64px;
@@ -954,16 +954,16 @@ button {
     display: block;
 }
 
-.developer-release-info {
+.artist-release-info {
     min-width: 0;
 }
 
-.developer-release-info h4 {
+.artist-release-info h4 {
     margin: 0 0 4px;
     font-size: 16px;
 }
 
-.developer-release-info p {
+.artist-release-info p {
     margin: 0;
     color: var(--muted);
     font-size: 13px;
@@ -2755,7 +2755,7 @@ body.eden-live-body #eden-artist-live-exit {
 
 /* ================= FAN VAULT DASHBOARD LIBRARY ================= */
 
-#fun-vault-list .developer-release-card {
+#fun-vault-list .artist-release-card {
     display: flex;
     align-items: center;
     gap: 13px;
@@ -2774,16 +2774,16 @@ body.eden-live-body #eden-artist-live-exit {
     border-radius: 12px;
 }
 
-#fun-vault-list .developer-release-card > div:nth-child(2) {
+#fun-vault-list .artist-release-card > div:nth-child(2) {
     flex: 1;
     min-width: 0;
 }
 
-#fun-vault-list .developer-release-card h3 {
+#fun-vault-list .artist-release-card h3 {
     margin: 3px 0;
 }
 
-#fun-vault-list .developer-release-card p {
+#fun-vault-list .artist-release-card p {
     margin: 0;
     color: var(--muted);
     font-size: 13px;
@@ -2801,7 +2801,7 @@ body.eden-live-body #eden-artist-live-exit {
 
 /* ================= ARTIST DASHBOARD SECTION NAVIGATION ================= */
 
-.developer-dashboard-menu {
+.artist-dashboard-menu {
     max-width: 900px;
     margin: 20px auto;
     display: flex;
@@ -2809,7 +2809,7 @@ body.eden-live-body #eden-artist-live-exit {
     gap: 10px;
 }
 
-.developer-dashboard-menu-row {
+.artist-dashboard-menu-row {
     width: 100%;
     display: flex;
     align-items: center;
@@ -2824,12 +2824,12 @@ body.eden-live-body #eden-artist-live-exit {
     transition: transform .15s ease, background .15s ease;
 }
 
-.developer-dashboard-menu-row:hover {
+.artist-dashboard-menu-row:hover {
     transform: translateY(-1px);
     background: rgba(255,255,255,.05);
 }
 
-.developer-dashboard-menu-icon {
+.artist-dashboard-menu-icon {
     width: 42px;
     height: 42px;
     display: grid;
@@ -2840,51 +2840,51 @@ body.eden-live-body #eden-artist-live-exit {
     font-size: 20px;
 }
 
-.developer-dashboard-menu-row > span:nth-child(2) {
+.artist-dashboard-menu-row > span:nth-child(2) {
     min-width: 0;
     flex: 1;
 }
 
-.developer-dashboard-menu-row strong {
+.artist-dashboard-menu-row strong {
     display: block;
     font-size: 15px;
 }
 
-.developer-dashboard-menu-row small {
+.artist-dashboard-menu-row small {
     display: block;
     margin-top: 4px;
     color: var(--muted);
     font-size: 12px;
 }
 
-.developer-dashboard-menu-arrow {
+.artist-dashboard-menu-arrow {
     color: var(--muted);
     font-size: 25px;
 }
 
-.developer-dashboard-section {
+.artist-dashboard-section {
     display: none;
     max-width: 900px;
     margin: 0 auto;
 }
 
-.developer-dashboard-section.active {
+.artist-dashboard-section.active {
     display: block;
 }
 
-.developer-dashboard-back {
+.artist-dashboard-back {
     max-width: 900px;
     margin: 0 auto 18px;
 }
 
-.developer-dashboard-back h2 {
+.artist-dashboard-back h2 {
     margin: 14px 0 0;
 }
 
 
 /* ================= ARTIST DASHBOARD MENU ================= */
 
-.developer-dashboard-menu {
+.artist-dashboard-menu {
     max-width: 900px;
     margin: 0 auto;
     display: flex;
@@ -2892,7 +2892,7 @@ body.eden-live-body #eden-artist-live-exit {
     gap: 10px;
 }
 
-.developer-dashboard-menu-item {
+.artist-dashboard-menu-item {
     width: 100%;
     display: flex;
     align-items: center;
@@ -2908,36 +2908,36 @@ body.eden-live-body #eden-artist-live-exit {
     transition: transform .15s ease, background .15s ease;
 }
 
-.developer-dashboard-menu-item:hover {
+.artist-dashboard-menu-item:hover {
     transform: translateY(-1px);
     background: var(--surface-hover, var(--surface));
 }
 
-.developer-dashboard-menu-item > div {
+.artist-dashboard-menu-item > div {
     display: flex;
     flex-direction: column;
     gap: 4px;
 }
 
-.developer-dashboard-menu-item strong {
+.artist-dashboard-menu-item strong {
     font-size: 16px;
 }
 
-.developer-dashboard-menu-item small {
+.artist-dashboard-menu-item small {
     color: var(--muted);
     font-size: 12px;
 }
 
-.developer-dashboard-menu-arrow {
+.artist-dashboard-menu-arrow {
     flex: 0 0 auto;
 }
 
-.developer-dashboard-back {
+.artist-dashboard-back {
     max-width: 900px;
     margin: 0 auto 18px;
 }
 
-.developer-dashboard-back h2 {
+.artist-dashboard-back h2 {
     margin: 14px 0 0;
 }
 
