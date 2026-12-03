@@ -3576,3 +3576,20 @@ body.global-search-open { overflow: hidden; }
 .global-search-result-details { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .global-search-result-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .global-search-result-details small { color: #aaa2b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* Artist subscription interface */
+.artist-subscription-section { margin-top: 16px; }
+.artist-subscription-plan-list { display: grid; gap: 10px; margin-top: 14px; }
+.artist-subscription-plan {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+    background: rgba(255,255,255,.035);
+}
+.artist-subscription-plan-details { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.artist-subscription-plan-details small { color: #aaa2b8; }
+.artist-subscription-plan .primary-btn { flex: 0 0 auto; }
+@media (max-width: 480px) {
+    .artist-subscription-plan { align-items: stretch; flex-direction: column; }
+    .artist-subscription-plan .primary-btn { width: 100%; }
+}
