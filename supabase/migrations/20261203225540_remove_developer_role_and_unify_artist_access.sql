@@ -29,7 +29,7 @@ drop policy if exists "Developer can update app config" on public.app_config;
 drop policy if exists "Developers can update linked account content" on public.linked_account_content;
 
 alter table public.linked_account_content add column if not exists owner_id uuid references auth.users(id) on delete set null;
-update public.linked_account_content set owner_id='1a14d597-d6fb-4143-9b03-c248ceabc510'::uuid where owner_id is null;
+update public.linked_account_content set owner_id=(select user_id from public.profiles where role='developer' order by user_id limit 1) where owner_id is null;
 create index if not exists linked_account_content_owner_idx on public.linked_account_content(owner_id);
 create policy "Artists can update their linked account content" on public.linked_account_content for update to authenticated
 using (public.has_active_artist_subscription() and owner_id=(select auth.uid()))
