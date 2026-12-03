@@ -107,12 +107,24 @@ function renderSongList() {
     }
 }
 
-async function checkDeveloperSession() {
-    const { data: { session } } = await supabase.auth.getSession();
+async function checkDeveloperSession(sessionOverride = undefined) {
+    const client = supabase;
+    const sessionResult = sessionOverride === undefined ? await client.auth.getSession() : { data: { session: sessionOverride } };
+    const session = sessionResult.data?.session || null;
+    const loginPanel = document.getElementById("developer-login");
+    const dashboardHeader = document.getElementById("developer-dashboard-header");
+    const controls = document.getElementById("developer-controls");
+    const dashboard = document.getElementById("artist-dashboard");
+    const resetArtistDashboard = () => {
+        developerUserId = null;
+        if (loginPanel) loginPanel.style.display = "block";
+        if (dashboardHeader) dashboardHeader.style.display = "none";
+        if (controls) controls.style.display = "none";
+        if (dashboard) dashboard.classList.add("login-required");
+    };
+    if (!session?.user) { resetArtistDashboard(); return; }
 
-    if (!session?.user) return;
-
-    const { data: profile, error } = await supabase
+    const { data: profile, error } = await client
         .from("profiles")
         .select("role, display_name")
         .eq("user_id", session.user.id)
@@ -122,18 +134,13 @@ async function checkDeveloperSession() {
 
     if (error) {
         console.error("Developer profile check error:", error);
+        resetArtistDashboard();
         return;
     }
-
-    if (profile?.role !== "developer") {
-        return;
-    }
-
-    const loginPanel = document.getElementById("developer-login");
-    const dashboardHeader = document.getElementById("developer-dashboard-header");
-    const controls = document.getElementById("developer-controls");
-
-    document.getElementById("artist-dashboard")?.classList.remove("login-required");
+    if (client !== supabase) return;
+    if (profile?.role !== "developer") { resetArtistDashboard(); return; }
+    developerUserId = session.user.id;
+    dashboard?.classList.remove("login-required");
     if (loginPanel) loginPanel.style.display = "none";
     if (dashboardHeader) dashboardHeader.style.display = "block";
     if (controls) controls.style.display = "flex";
@@ -142,6 +149,21 @@ async function checkDeveloperSession() {
     loadFunVaultVideos();
 }
 
+
+let activeAccountRefreshId = 0;
+async function refreshActiveAccountUI() {
+    const refreshId = ++activeAccountRefreshId;
+    const client = supabase;
+    const { data: { session }, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (refreshId !== activeAccountRefreshId || client !== supabase) return;
+    await checkDeveloperSession(session || null);
+    if (refreshId !== activeAccountRefreshId || client !== supabase) return;
+    await loadFanAccount(session || null);
+    if (refreshId !== activeAccountRefreshId || client !== supabase) return;
+    await loadPublicProfile();
+}
+window.refreshActiveAccountUI = refreshActiveAccountUI;
 
 document.addEventListener("DOMContentLoaded", () => {
     const paymentReference = new URLSearchParams(window.location.search).get("reference");
@@ -155,8 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     loadPublicReels();
-    loadFanAccount();
-    checkDeveloperSession();
+    refreshActiveAccountUI().catch(error => console.error("Active account initialization error:", error));
 
     const progressBar = document.getElementById("player-progress");
     const currentTimeDisplay = document.getElementById("player-current-time");
@@ -432,6 +453,7 @@ async function saveArtistNewPassword() {
 window.saveArtistNewPassword = saveArtistNewPassword;
 
 async function developerLogin() {
+    const client = supabase;
     const emailInput = document.getElementById("developer-email");
     const passwordInput = document.getElementById("developer-password");
     const message = document.getElementById("developer-login-message");
@@ -441,15 +463,15 @@ async function developerLogin() {
     if (!email || !password) { if (message) message.textContent = "Enter your email and password."; return; }
     if (button) { button.disabled = true; button.textContent = "Signing in..."; }
     try {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const user = data.user;
-        const { data: profile, error: profileError } = await supabase.from("profiles")
+        let { data: profile, error: profileError } = await client.from("profiles")
             .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
         if (!profile) {
             const suggestedName = user.email?.split("@")[0] || "Artist";
-            const { data: pendingProfile, error: createError } = await supabase.from("profiles")
+            const { data: pendingProfile, error: createError } = await client.from("profiles")
                 .insert({ user_id: user.id, display_name: suggestedName, bio: "", avatar_url: "", role: "user" })
                 .select("user_id, role, display_name, avatar_url")
                 .single();
@@ -465,7 +487,7 @@ async function developerLogin() {
             return;
         }
         developerUserId = user.id;
-        await window.saveEdenAccount?.(user, profile);
+        await window.saveEdenAccount?.(user, profile, client);
         if (passwordInput) passwordInput.value = "";
         document.getElementById("artist-dashboard")?.classList.remove("login-required");
         document.getElementById("developer-login").style.display = "none";
@@ -475,10 +497,7 @@ async function developerLogin() {
         if (profileScreen) { profileScreen.classList.add("active"); profileScreen.style.display = ""; }
         // Populate More Options immediately after artist authentication.
         await renderEdenAccountCentre(user.id, profile.role);
-        await loadDeveloperProfile();
-        await loadFunVaultVideos();
-        await loadDeveloperReleases();
-        await loadPublicProfile();
+        await refreshActiveAccountUI();
         if (message) message.textContent = "";
     } catch (error) {
         console.error("Artist sign-in error:", error);
@@ -1726,8 +1745,7 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
                     switchButton.textContent = "Switch";
                     return;
                 }
-                await loadPublicProfile();
-                if (typeof checkDeveloperSession === "function") await checkDeveloperSession();
+                await refreshActiveAccountUI();
             });
             const removeButton = document.createElement("button");
             removeButton.type = "button";
@@ -3047,6 +3065,7 @@ async function registerFanAccount() {
 }
 
 async function loginFanAccount() {
+    const client = supabase;
     const emailInput = document.getElementById("fan-login-email");
     const passwordInput = document.getElementById("fan-login-password");
     const message = document.getElementById("fan-login-message");
@@ -3065,7 +3084,8 @@ async function loginFanAccount() {
         button.textContent = "Signing in...";
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    try {
+    const { data, error } = await client.auth.signInWithPassword({
         email,
         password
     });
@@ -3099,7 +3119,7 @@ async function loginFanAccount() {
 
         return;
     }
-    let { data: profile, error: profileError } = await supabase
+    let { data: profile, error: profileError } = await client
         .from("profiles")
         .select("user_id, display_name, avatar_url, role")
         .eq("user_id", user.id)
@@ -3121,7 +3141,7 @@ async function loginFanAccount() {
     if (!profile) {
         const displayName = user.email?.split("@")[0] || "Fan";
 
-        const { data: newProfile, error: createProfileError } = await supabase
+        const { data: newProfile, error: createProfileError } = await client
             .from("profiles")
             .insert({
                 user_id: user.id,
@@ -3150,7 +3170,7 @@ async function loginFanAccount() {
     }
 
     if (!["fan", "developer"].includes(profile.role)) {
-        await supabase.auth.signOut();
+        await client.auth.signOut();
 
         if (message) message.textContent = "This account is not registered as a fan account.";
 
@@ -3168,22 +3188,30 @@ async function loginFanAccount() {
         button.textContent = "Sign In";
     }
 
-    await loadFanAccount();
+    await refreshActiveAccountUI();
+    } catch (error) {
+        console.error("Fan sign-in error:", error);
+        if (message) message.textContent = error.message || "Sign in failed. Check your details and try again.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Sign In"; }
+    }
 }
 
-async function loadFanAccount() {
+async function loadFanAccount(sessionOverride = undefined) {
+    const client = supabase;
     const welcomeCard = document.getElementById("welcome-card");
 
     if (welcomeCard) welcomeCard.style.display = "block";
 
-    const { data: { session } } = await supabase.auth.getSession();
-
+    const sessionResult = sessionOverride === undefined ? await client.auth.getSession() : { data: { session: sessionOverride } };
+    const session = sessionResult.data?.session || null;
+    if (client !== supabase) return;
     if (!session?.user) {
         showFanLogin();
         return;
     }
 
-    const { data: profile, error } = await supabase
+    const { data: profile, error } = await client
         .from("profiles")
         .select("user_id, display_name, avatar_url, role")
         .eq("user_id", session.user.id)
@@ -3202,7 +3230,8 @@ async function loadFanAccount() {
     if (welcomeCard) welcomeCard.style.display = "none";
 
     // Keep fan logins in the same multi-account centre as artist logins.
-    await window.saveEdenAccount?.(session.user, profile);
+    await window.saveEdenAccount?.(session.user, profile, client);
+    if (client !== supabase) return;
     await renderEdenAccountCentre(session.user.id, profile.role);
 
     const registerPanel = document.getElementById("fan-register-panel");
