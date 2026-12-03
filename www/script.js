@@ -438,7 +438,12 @@ async function saveArtistNewPassword() {
 window.saveArtistNewPassword = saveArtistNewPassword;
 
 async function developerLogin() {
-    const pendingClient = getPendingEdenAccountLoginClient();
+    let pendingClient = getPendingEdenAccountLoginClient();
+    if (!pendingClient) {
+        // Never sign into an Artist account on top of the currently active Fan session.
+        beginEdenAccountLogin();
+        pendingClient = getPendingEdenAccountLoginClient();
+    }
     const client = pendingClient || supabase;
     const emailInput = document.getElementById("developer-email");
     const passwordInput = document.getElementById("developer-password");
