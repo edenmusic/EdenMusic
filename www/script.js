@@ -1373,18 +1373,18 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
         details.append(name, meta);
         row.appendChild(details);
 
+        const actions = document.createElement("div");
+        actions.className = "account-centre-actions";
         if (account.user_id === activeUserId) {
             const active = document.createElement("span");
             active.className = "account-centre-active";
             active.textContent = "Active";
-            row.appendChild(active);
+            actions.appendChild(active);
         } else {
-            const actions = document.createElement("div");
-            actions.className = "account-centre-actions";
             const switchButton = document.createElement("button");
             switchButton.type = "button";
             switchButton.className = "secondary-btn";
-            switchButton.textContent = "Switch";
+            switchButton.textContent = "Switch Account";
             switchButton.addEventListener("click", async () => {
                 switchButton.disabled = true;
                 switchButton.textContent = "Switching...";
@@ -1393,24 +1393,27 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
                     const message = document.getElementById("account-centre-message");
                     if (message) message.textContent = result.error.message;
                     switchButton.disabled = false;
-                    switchButton.textContent = "Switch";
+                    switchButton.textContent = "Switch Account";
                     return;
                 }
                 await refreshActiveAccountUI();
             });
-            const removeButton = document.createElement("button");
-            removeButton.type = "button";
-            removeButton.className = "text-btn";
-            removeButton.textContent = "Remove";
-            removeButton.addEventListener("click", () => {
-                const result = window.removeSavedEdenAccount(account.user_id);
-                const message = document.getElementById("account-centre-message");
-                if (message) message.textContent = result?.error?.message || "Account removed from this device.";
-                renderEdenAccountCentre(activeUserId);
-            });
-            actions.append(switchButton, removeButton);
-            row.appendChild(actions);
+            actions.appendChild(switchButton);
         }
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "account-centre-delete";
+        deleteButton.textContent = "Delete Account";
+        deleteButton.addEventListener("click", () => {
+            if (account.user_id !== activeUserId) {
+                const message = document.getElementById("account-centre-message");
+                if (message) message.textContent = "Switch to this account first, then choose Delete Account.";
+                return;
+            }
+            openAccountDeletionDialog(account.user_id, account.display_name || account.email || "Eden Music Account");
+        });
+        actions.appendChild(deleteButton);
+        row.appendChild(actions);
         list.appendChild(row);
     }
 }
@@ -1439,6 +1442,73 @@ async function addAnotherAccount() {
     screen.style.display = "block";
     showFanLogin();
 }
+
+let accountDeletionTargetId = null;
+function openAccountDeletionDialog(userId, displayName) {
+    accountDeletionTargetId = userId;
+    const dialog = document.getElementById("account-deletion-dialog");
+    const name = document.getElementById("account-deletion-account-name");
+    const message = document.getElementById("account-deletion-message");
+    const checkbox = document.getElementById("account-deletion-confirm-checkbox");
+    const keep = document.querySelector('input[name="account-deletion-listings"][value="keep"]');
+    if (name) name.textContent = "Account: " + displayName;
+    if (message) message.textContent = "";
+    if (checkbox) checkbox.checked = false;
+    if (keep) keep.checked = true;
+    if (dialog) dialog.style.display = "flex";
+}
+function closeAccountDeletionDialog() {
+    const dialog = document.getElementById("account-deletion-dialog");
+    if (dialog) dialog.style.display = "none";
+    accountDeletionTargetId = null;
+}
+async function confirmDeleteEdenAccount() {
+    const message = document.getElementById("account-deletion-message");
+    const checkbox = document.getElementById("account-deletion-confirm-checkbox");
+    const button = document.getElementById("account-deletion-submit");
+    if (!accountDeletionTargetId) return;
+    if (!checkbox?.checked) {
+        if (message) message.textContent = "Please confirm that you understand this deletion is permanent.";
+        return;
+    }
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user || user.id !== accountDeletionTargetId) {
+        if (message) message.textContent = "For security, sign in to the account you want to delete, then try again.";
+        return;
+    }
+    const keepListings = document.querySelector('input[name="account-deletion-listings"]:checked')?.value === "keep";
+    if (button) { button.disabled = true; button.textContent = "Deleting..."; }
+    if (message) message.textContent = "Deleting the account securely...";
+    try {
+        const { data, error } = await supabase.functions.invoke("delete-eden-account", {
+            body: { confirm: "DELETE", keep_published_listings: keepListings }
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || "Account deletion failed.");
+        const deletedId = accountDeletionTargetId;
+        window.removeSavedEdenAccount?.(deletedId);
+        try { await supabase.auth.signOut(); } catch (_) {}
+        closeAccountDeletionDialog();
+        const fanScreen = document.getElementById("fan-account-screen");
+        if (fanScreen) { fanScreen.style.display = "none"; fanScreen.classList.remove("active"); }
+        const dashboard = document.getElementById("artist-dashboard");
+        if (dashboard) dashboard.style.display = "none";
+        await refreshActiveAccountUI();
+        const status = document.getElementById("account-centre-message");
+        if (status) status.textContent = keepListings
+            ? "Account deleted. Published listings were retained with original-publisher attribution."
+            : "Account deleted. Listings without customer orders were deleted; listings with orders were withdrawn.";
+    } catch (error) {
+        console.error("Account deletion error:", error);
+        if (message) message.textContent = error.message || "Could not delete this account.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Permanently Delete Account"; }
+    }
+}
+window.openAccountDeletionDialog = openAccountDeletionDialog;
+window.closeAccountDeletionDialog = closeAccountDeletionDialog;
+window.confirmDeleteEdenAccount = confirmDeleteEdenAccount;
+
 window.addAnotherAccount = addAnotherAccount;
 
 let activeViewedProfileId = null;
