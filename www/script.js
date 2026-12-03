@@ -465,10 +465,12 @@ async function developerLogin() {
     try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (client !== supabase) return;
         const user = data.user;
         let { data: profile, error: profileError } = await client.from("profiles")
             .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
+        if (client !== supabase) return;
         if (!profile) {
             const suggestedName = user.email?.split("@")[0] || "Artist";
             const { data: pendingProfile, error: createError } = await client.from("profiles")
@@ -484,6 +486,7 @@ async function developerLogin() {
                     ? "This is a Fan Account. Use Add Artist Account with an authorised artist account to access the dashboard."
                     : "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves it.";
             }
+            await refreshActiveAccountUI();
             return;
         }
         developerUserId = user.id;
@@ -3100,6 +3103,7 @@ async function loginFanAccount() {
         email,
         password
     });
+    if (client !== supabase) return;
 
     if (error) {
         console.error("Fan login error:", error);
@@ -3135,6 +3139,7 @@ async function loginFanAccount() {
         .select("user_id, display_name, avatar_url, role")
         .eq("user_id", user.id)
         .maybeSingle();
+    if (client !== supabase) return;
 
     if (profileError) {
         console.error("Fan profile lookup error:", profileError);
