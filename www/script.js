@@ -469,7 +469,7 @@ async function developerLogin() {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
         if (pendingClient) {
-            const activation = completeEdenAccountLogin(client, data.user.id);
+            const activation = await completeEdenAccountLogin(client, data.user.id);
             if (activation?.error) throw activation.error;
         }
         if (client !== supabase) return;
