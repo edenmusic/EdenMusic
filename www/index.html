@@ -1167,5 +1167,28 @@ function showMessage(message) {
     </div>
 </div>
 
+
+
+<!-- ACCOUNT DELETION CONFIRMATION -->
+<div id="account-deletion-dialog" class="account-deletion-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="account-deletion-title">
+  <div class="account-deletion-panel">
+    <button type="button" class="account-deletion-close" aria-label="Close" onclick="closeAccountDeletionDialog()">×</button>
+    <span class="eyebrow">ACCOUNT CENTRE</span>
+    <h2 id="account-deletion-title">Delete account</h2>
+    <p id="account-deletion-account-name"></p>
+    <p>This permanently deletes the selected account and its private account data. This action cannot be undone.</p>
+    <fieldset class="account-deletion-choices">
+      <legend>What should happen to its published listings?</legend>
+      <label><input type="radio" name="account-deletion-listings" value="keep" checked> Keep published listings and show their original publisher attribution.</label>
+      <label><input type="radio" name="account-deletion-listings" value="delete"> Delete published listings too. Listings with existing customer orders will be withdrawn, while order records are retained.</label>
+    </fieldset>
+    <label class="account-deletion-confirm"><input type="checkbox" id="account-deletion-confirm-checkbox"> I understand this account and its private data will be permanently deleted.</label>
+    <p id="account-deletion-message" aria-live="polite"></p>
+    <div class="account-deletion-actions">
+      <button type="button" class="secondary-btn" onclick="closeAccountDeletionDialog()">Cancel</button>
+      <button type="button" id="account-deletion-submit" class="danger-btn" onclick="confirmDeleteEdenAccount()">Permanently Delete Account</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
