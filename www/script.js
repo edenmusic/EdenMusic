@@ -132,7 +132,11 @@ async function checkDeveloperSession(sessionOverride = undefined) {
             .select("role").eq("user_id", session.user.id).maybeSingle();
         if (!isCurrent()) return false;
         if (error) throw error;
-        if (profile?.role !== "developer") { reset(); return false; }
+        if (!profile || !["artist", "developer"].includes(profile.role)) { reset(); return false; }
+        const { data: access, error: accessError } = await client.functions.invoke("check-artist-subscription");
+        if (!isCurrent()) return false;
+        if (accessError) throw accessError;
+        if (!access?.success || !access.has_artist_access) { reset(); return false; }
         developerUserId = session.user.id;
         dashboard?.classList.remove("login-required");
         if (loginPanel) loginPanel.style.display = "none";
@@ -167,8 +171,11 @@ async function refreshActiveAccountUI() {
 window.refreshActiveAccountUI = refreshActiveAccountUI;
 
 document.addEventListener("DOMContentLoaded", () => {
-    const paymentReference = new URLSearchParams(window.location.search).get("reference");
-    if (paymentReference) {
+    const paymentParams = new URLSearchParams(window.location.search);
+    const paymentReference = paymentParams.get("reference");
+    if (paymentReference && paymentParams.get("artist_payment") === "1") {
+        verifyArtistSubscriptionPayment(paymentReference);
+    } else if (paymentReference) {
         verifyMerchPayment(paymentReference).then(success => {
             if (success) {
                 window.history.replaceState({}, document.title, window.location.pathname);
@@ -470,57 +477,48 @@ async function developerLogin() {
     const passwordInput = document.getElementById("developer-password");
     const message = document.getElementById("developer-login-message");
     const button = document.getElementById("developer-login-button");
-    const email = emailInput?.value.trim();
-    const password = passwordInput?.value;
-
-    if (!email || !password) {
-        if (message) message.textContent = "Enter your email and password.";
-        return;
-    }
+    const email = emailInput?.value.trim(), password = passwordInput?.value;
+    if (!email || !password) { if (message) message.textContent = "Enter your email and password."; return; }
     if (button) { button.disabled = true; button.textContent = "Signing in..."; }
-
     try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
         const user = data?.user;
         if (!user) throw new Error("Sign in did not return an account.");
-
         let { data: profile, error: profileError } = await client.from("profiles")
-            .select("user_id, role, display_name, avatar_url")
-            .eq("user_id", user.id).maybeSingle();
+            .select("user_id, role, display_name, avatar_url").eq("user_id", user.id).maybeSingle();
         if (profileError) throw profileError;
-
         if (!profile) {
-            const suggestedName = user.user_metadata?.display_name || user.email?.split("@")[0] || "Artist";
-            const { data: pendingProfile, error: createError } = await client.from("profiles")
-                .insert({ user_id: user.id, display_name: suggestedName, bio: "", avatar_url: "", role: "user" })
+            const suggestedName = user.user_metadata?.display_name || user.email?.split("@")[0] || "Fan";
+            const { data: newProfile, error: createError } = await client.from("profiles")
+                .insert({ user_id: user.id, display_name: suggestedName, bio: "", avatar_url: "", role: "fan" })
                 .select("user_id, role, display_name, avatar_url").single();
             if (createError) throw createError;
-            profile = pendingProfile;
+            profile = newProfile;
         }
-
-        if (profile.role !== "developer") {
+        if (!["artist", "developer"].includes(profile.role)) {
             if (pendingClient) await cancelEdenAccountLogin(client);
-            if (message) message.textContent = profile.role === "fan"
-                ? "This is a Fan Account. Use Add Fan Account to add it to the Account Centre."
-                : "Your artist account is awaiting approval. Dashboard access is available only after an administrator approves it.";
+            if (message) message.textContent = "This is a Fan Account. Use Add Fan Account to add it to the Account Centre.";
             return;
         }
-
+        let access = { has_artist_access: profile.role === "developer" };
+        if (profile.role === "artist") {
+            const { data: accessData, error: accessError } = await client.functions.invoke("check-artist-subscription");
+            if (accessError) throw accessError;
+            access = accessData || { has_artist_access: false };
+        }
         if (pendingClient) {
             const activation = await completeEdenAccountLogin(client, user.id);
             if (activation?.error) throw activation.error;
-        } else if (client !== supabase) {
-            return;
-        }
-
+        } else if (client !== supabase) return;
         if (client !== supabase) return;
         developerUserId = user.id;
         await window.saveEdenAccount?.(user, profile, client);
         if (client !== supabase) return;
         if (passwordInput) passwordInput.value = "";
         await refreshActiveAccountUI();
-        if (message) message.textContent = "";
+        if (message) message.textContent = access.has_artist_access ? "" :
+            "Artist account added. Its subscription has expired; renew it from the Account screen to restore Artist features.";
     } catch (error) {
         console.error("Artist sign-in error:", error);
         if (message) message.textContent = error.message || "Sign in failed. Check your details and try again.";
@@ -528,6 +526,8 @@ async function developerLogin() {
         if (button) { button.disabled = false; button.textContent = "Sign In"; }
     }
 }
+window.developerLogin = developerLogin;
+
 window.developerLogin = developerLogin;
 
 async function loadDeveloperReleases(client = supabase, userId = developerUserId) {
@@ -579,7 +579,8 @@ async function saveSongToSupabase() {
         if (client !== supabase || user?.id !== userId) throw new Error("The active account changed. Please retry.");
         const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
         if (profileError) throw profileError;
-        if (profile?.role !== "developer") throw new Error("Artist approval is required to publish songs.");
+        const access = await getArtistAccessState(client);
+        if (!access.has_artist_access) throw new Error("An active Artist subscription is required to publish songs.");
         const safeTitle = title.replace(/[^a-zA-Z0-9-_]/g, "_").replace(/_+/g, "_");
         const timestamp = Date.now();
         const ext = file => file.name.substring(file.name.lastIndexOf("."));
@@ -1015,7 +1016,9 @@ async function saveFunVaultVideo() {
         const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
         if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
         const {data:profile,error:profileError}=await client.from("profiles").select("role").eq("user_id",userId).single();
-        if(profileError)throw profileError;if(profile?.role!=="developer")throw new Error("Artist approval is required.");
+        if(profileError)throw profileError;
+        const access = await getArtistAccessState(client);
+        if(!access.has_artist_access)throw new Error("An active Artist subscription is required.");
         const ext=videoFile.name.split(".").pop()?.toLowerCase()||"mp4";
         uploadedPath=`${userId}/${crypto.randomUUID()}.${ext}`;
         const {error:uploadError}=await client.storage.from("fun-vault-videos").upload(uploadedPath,videoFile,{upsert:false,contentType:videoFile.type});
@@ -1067,7 +1070,7 @@ async function loadDeveloperProfile(client = supabase, userId = developerUserId)
             .select("display_name, bio, avatar_url, role").eq("user_id", userId).single();
         if (client !== supabase || userId !== developerUserId) return;
         if (error) throw error;
-        if (profile.role !== "developer") return;
+        if (!["artist", "developer"].includes(profile.role)) return;
         displayNameInput.value = profile.display_name || "";
         bioInput.value = profile.bio || "";
         updateDeveloperAvatar(profile.avatar_url || "");
@@ -1170,7 +1173,9 @@ async function saveDeveloperProfile() {
         const { data: currentProfile, error: currentError } = await client.from("profiles")
             .select("avatar_url, role").eq("user_id", userId).single();
         if (currentError) throw currentError;
-        if (currentProfile?.role !== "developer") throw new Error("Artist approval is required to edit this profile.");
+        if (!["artist", "developer"].includes(currentProfile?.role)) throw new Error("Artist access is required to edit this profile.");
+        const access = await getArtistAccessState(client);
+        if (!access.has_artist_access) throw new Error("An active Artist subscription is required to edit this profile.");
         let avatarUrl = currentProfile.avatar_url || "";
         const avatarFile = avatarFileInput?.files?.[0];
         if (avatarFile) {
@@ -1320,11 +1325,12 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     const role = activeRole || activeAccount?.role || null;
     if (activeUserId && role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (activeUserId && (role === "developer" || role === "user")) {
+    if (activeUserId && (role === "artist" || role === "developer")) {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
     }
-    if (activeUserId && role === "developer" && artistDashboardButton) {
-        artistDashboardButton.style.display = "block";
+    if (activeUserId && (role === "artist" || role === "developer") && artistDashboardButton) {
+        const { data: access } = await supabase.functions.invoke("check-artist-subscription");
+        if (access?.has_artist_access) artistDashboardButton.style.display = "block";
     }
 
     const accounts = (window.getSavedEdenAccounts?.() || []).slice(0, 7);
@@ -1336,7 +1342,7 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
         const name = document.createElement("strong");
         name.textContent = account.display_name || account.email || "Eden Music Account";
         const meta = document.createElement("small");
-        const roleLabel = account.role === "developer" ? "Artist account" : account.role === "fan" ? "Fan account" : "Eden Music account";
+        const roleLabel = account.role === "developer" ? "Developer account" : account.role === "artist" ? "Artist account" : account.role === "fan" ? "Fan account" : "Eden Music account";
         meta.textContent = (account.email || "") + " · " + roleLabel;
         details.append(name, meta);
         row.appendChild(details);
@@ -1981,7 +1987,7 @@ async function openDeveloperDashboard() {
     const authorized = await restoreDeveloperDashboard();
 
     if (!authorized) {
-        showMessage("Developer access required.");
+        showMessage("An active Artist subscription or Developer access is required.");
         return;
     }
 
@@ -2755,7 +2761,7 @@ async function loginFanAccount() {
             profile = newProfile;
         }
 
-        if (!["fan", "developer"].includes(profile.role)) {
+        if (!["fan", "artist", "developer"].includes(profile.role)) {
             if (pendingClient) await cancelEdenAccountLogin(client);
             if (message) message.textContent = "This account is not registered as a fan account.";
             return;
@@ -2803,7 +2809,7 @@ async function loadFanAccount(sessionOverride = undefined) {
         return;
     }
 
-    if (!profile || !["fan", "developer"].includes(profile.role)) {
+    if (!profile || !["fan", "artist", "developer"].includes(profile.role)) {
         showFanLogin();
         return;
     }
@@ -2847,6 +2853,7 @@ async function loadFanAccount(sessionOverride = undefined) {
     }
 
     setupFanAvatarUpload();
+    await loadArtistSubscriptionPanel(profile, client);
 }
 
 async function uploadFanAvatar(file) {
@@ -2998,7 +3005,7 @@ async function openFanAccountScreen() {
             .eq("user_id", session.user.id)
             .maybeSingle();
 
-        if (profile?.role === "fan" || profile?.role === "developer") {
+        if (profile?.role === "fan" || profile?.role === "artist" || profile?.role === "developer") {
             await openFanVault();
             return;
         }
@@ -6685,9 +6692,8 @@ async function updateNotificationAccountLabel() {
         return;
     }
 
-    if (profile.role === "developer") {
-        label.textContent =
-            `Artist account • ${profile.display_name || "Eden"}`;
+    if (profile.role === "artist" || profile.role === "developer") {
+        label.textContent = "Artist account • " + (profile.display_name || "Eden");
         return;
     }
 
@@ -8815,3 +8821,92 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 1000);
 });
 
+
+async function getArtistAccessState(client = supabase) {
+    const { data, error } = await client.functions.invoke("check-artist-subscription");
+    if (error) throw error;
+    return data || { success: false, has_artist_access: false, role: null, subscription: null };
+}
+async function loadArtistSubscriptionPanel(profile, client = supabase) {
+    const section = document.getElementById("artist-subscription-section");
+    const title = document.getElementById("artist-subscription-title");
+    const description = document.getElementById("artist-subscription-description");
+    const plansList = document.getElementById("artist-subscription-plan-list");
+    const message = document.getElementById("artist-subscription-message");
+    if (!section || !profile || !client) return;
+    section.style.display = "block";
+    if (plansList) plansList.replaceChildren();
+    if (message) message.textContent = "Loading subscription information...";
+    try {
+        const [plansResult, access] = await Promise.all([
+            client.from("artist_plans").select("id,name,description,duration_days,amount_minor,currency").eq("is_active", true).order("duration_days", { ascending: true }),
+            getArtistAccessState(client)
+        ]);
+        if (client !== supabase) return;
+        if (plansResult.error) throw plansResult.error;
+        const subscription = access.subscription || null;
+        const isArtist = profile.role === "artist", active = !!access.has_artist_access;
+        if (title) title.textContent = active && isArtist ? "Artist membership active" : isArtist ? "Renew Artist membership" : "Become an Artist";
+        if (description) description.textContent = active && subscription?.ends_at
+            ? "Your Artist features are active until " + new Date(subscription.ends_at).toLocaleDateString() + "."
+            : isArtist ? "Your Artist identity is permanent. Renew your subscription to restore paid Artist features."
+            : "Choose a plan. Successful payment verification automatically upgrades your Fan account to Artist.";
+        if (message) message.textContent = "";
+        const plans = plansResult.data || [];
+        if (!plans.length) {
+            if (message) message.textContent = "Artist subscription plans are being configured. Checkout will appear here when plans are published.";
+            return;
+        }
+        for (const plan of plans) {
+            const card = document.createElement("div"); card.className = "artist-subscription-plan";
+            const details = document.createElement("div"); details.className = "artist-subscription-plan-details";
+            const name = document.createElement("strong"); name.textContent = plan.name;
+            const price = document.createElement("span");
+            try { price.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(Number(plan.amount_minor) / 100); }
+            catch { price.textContent = plan.currency + " " + (Number(plan.amount_minor) / 100).toFixed(2); }
+            const duration = document.createElement("small");
+            duration.textContent = plan.duration_days + " days" + (plan.description ? " · " + plan.description : "");
+            details.append(name, price, duration);
+            const button = document.createElement("button"); button.type = "button"; button.className = "primary-btn";
+            button.textContent = active ? "Renew" : isArtist ? "Renew subscription" : "Choose plan";
+            button.addEventListener("click", () => startArtistSubscription(plan.id, client));
+            card.append(details, button); plansList?.append(card);
+        }
+    } catch (error) {
+        console.error("Artist subscription panel error:", error);
+        if (message && client === supabase) message.textContent = error.message || "Could not load Artist subscription information.";
+    }
+}
+async function startArtistSubscription(planId, client = supabase) {
+    const message = document.getElementById("artist-subscription-message");
+    if (message) message.textContent = "Preparing secure checkout...";
+    try {
+        const { data, error } = await client.functions.invoke("create-artist-subscription", { body: { plan_id: planId } });
+        if (error) throw error;
+        if (!data?.success || !data.authorization_url) throw new Error(data?.message || "Could not start checkout.");
+        if (client === supabase) window.location.assign(data.authorization_url);
+    } catch (error) {
+        console.error("Artist subscription checkout error:", error);
+        if (message && client === supabase) message.textContent = error.message || "Could not start checkout.";
+    }
+}
+async function verifyArtistSubscriptionPayment(reference) {
+    const client = supabase, message = document.getElementById("artist-subscription-message");
+    if (message) message.textContent = "Verifying your Artist payment...";
+    try {
+        const { data, error } = await client.functions.invoke("verify-artist-subscription", { body: { reference } });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || "Payment has not been confirmed.");
+        if (client !== supabase) return false;
+        window.history.replaceState({}, document.title, window.location.pathname);
+        await refreshActiveAccountUI();
+        showMessage("Artist subscription verified. Your Artist features are now available.");
+        return true;
+    } catch (error) {
+        console.error("Artist payment verification error:", error);
+        if (message && client === supabase) message.textContent = error.message || "Could not verify the Artist payment.";
+        return false;
+    }
+}
+window.startArtistSubscription = startArtistSubscription;
+window.verifyArtistSubscriptionPayment = verifyArtistSubscriptionPayment;
