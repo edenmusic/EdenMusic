@@ -413,48 +413,44 @@ async function registerArtistAccount() {
 window.registerArtistAccount = registerArtistAccount;
 
 async function sendArtistPasswordReset() {
-    const email = document.getElementById("artist-forgot-email")?.value.trim();
-    const message = document.getElementById("artist-forgot-message");
-    const button = document.getElementById("artist-reset-button");
-    if (!email) { if (message) message.textContent = "Please enter your email address."; return; }
-    if (button) { button.disabled = true; button.textContent = "Sending..."; }
-    try {
-        const redirectTo = window.location.origin + window.location.pathname + "?account=artist";
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-        if (error) throw error;
-        if (message) message.textContent = "If an account exists for that email, a password-reset link has been sent.";
-    } catch (error) {
-        if (message) message.textContent = error.message || "Could not send the reset link.";
-    } finally {
-        if (button) { button.disabled = false; button.textContent = "Send Reset Link"; }
-    }
+    const client=supabase;
+    const email=document.getElementById("artist-forgot-email")?.value.trim();
+    const message=document.getElementById("artist-forgot-message"),button=document.getElementById("artist-reset-button");
+    if(!email){if(message)message.textContent="Please enter your email address.";return}
+    if(button){button.disabled=true;button.textContent="Sending..."}
+    try{
+        const redirectTo=window.location.origin+window.location.pathname+"?account=artist";
+        const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});
+        if(error)throw error;
+        if(client===supabase&&message)message.textContent="If an account exists for that email, a password-reset link has been sent.";
+    }catch(error){if(client===supabase&&message)message.textContent=error.message||"Could not send the reset link."}
+    finally{if(button){button.disabled=false;button.textContent="Send Reset Link"}}
 }
 window.sendArtistPasswordReset = sendArtistPasswordReset;
 
 let artistPasswordRecoveryActive = false;
 async function saveArtistNewPassword() {
-    const password = document.getElementById("artist-new-password")?.value || "";
-    const confirmation = document.getElementById("artist-confirm-new-password")?.value || "";
-    const message = document.getElementById("artist-password-recovery-message");
-    const button = document.getElementById("artist-save-password-button");
-    if (!artistPasswordRecoveryActive) { if (message) message.textContent = "This reset session is no longer active. Request a new reset link."; return; }
-    if (password.length < 8) { if (message) message.textContent = "Your new password must be at least 8 characters."; return; }
-    if (password !== confirmation) { if (message) message.textContent = "The passwords do not match."; return; }
-    if (button) { button.disabled = true; button.textContent = "Saving..."; }
-    try {
-        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !session) throw sessionError || new Error("Your reset link has expired. Request a new one.");
-        const { error } = await supabase.auth.updateUser({ password });
-        if (error) throw error;
-        artistPasswordRecoveryActive = false;
-        document.getElementById("artist-new-password").value = "";
-        document.getElementById("artist-confirm-new-password").value = "";
-        if (message) message.textContent = "Password updated successfully. You can now sign in with your new password.";
-        if (button) button.textContent = "Password Updated";
-    } catch (error) {
-        if (message) message.textContent = error.message || "Could not update your password.";
-        if (button) { button.disabled = false; button.textContent = "Save New Password"; }
-    }
+    const client=supabase;
+    const password=document.getElementById("artist-new-password")?.value||"";
+    const confirmation=document.getElementById("artist-confirm-new-password")?.value||"";
+    const message=document.getElementById("artist-password-recovery-message"),button=document.getElementById("artist-save-password-button");
+    if(!artistPasswordRecoveryActive){if(message)message.textContent="This reset session is no longer active. Request a new reset link.";return}
+    if(password.length<8){if(message)message.textContent="Your new password must be at least 8 characters.";return}
+    if(password!==confirmation){if(message)message.textContent="The passwords do not match.";return}
+    if(button){button.disabled=true;button.textContent="Saving..."}
+    try{
+        const {data:{session},error:sessionError}=await client.auth.getSession();
+        if(sessionError||!session)throw sessionError||new Error("Your reset link has expired. Request a new one.");
+        const {error}=await client.auth.updateUser({password});if(error)throw error;
+        if(client!==supabase)throw new Error("The active account changed. Please retry the password reset.");
+        artistPasswordRecoveryActive=false;
+        document.getElementById("artist-new-password").value="";
+        document.getElementById("artist-confirm-new-password").value="";
+        if(message)message.textContent="Password updated successfully. You can now sign in with your new password.";
+        if(button)button.textContent="Password Updated";
+        await refreshActiveAccountUI();
+    }catch(error){if(message)message.textContent=error.message||"Could not update your password."}
+    finally{if(button){button.disabled=false;if(artistPasswordRecoveryActive)button.textContent="Save New Password"}}
 }
 window.saveArtistNewPassword = saveArtistNewPassword;
 
@@ -1106,9 +1102,11 @@ function addSocialLinkField(platform = "", url = "") {
     container.appendChild(row);
 }
 
+let socialLinksEditorLoadedForUser = null;
 async function loadSocialLinksEditor(userId, client = supabase) {
     const container = document.getElementById("social-links-editor");
     if (!container || !client || !userId) return false;
+    socialLinksEditorLoadedForUser = null;
     try {
         const { data: links, error } = await client.from("profile_social_links")
             .select("id, platform_name, profile_url").eq("profile_user_id", userId)
@@ -1118,6 +1116,7 @@ async function loadSocialLinksEditor(userId, client = supabase) {
         container.innerHTML = "";
         if (!links?.length) addSocialLinkField();
         else links.forEach(link => addSocialLinkField(link.platform_name, link.profile_url));
+        socialLinksEditorLoadedForUser = userId;
         return true;
     } catch (error) {
         if (client === supabase && userId === developerUserId) console.error("Load social links error:", error);
@@ -1163,6 +1162,12 @@ async function saveDeveloperProfile() {
         }).eq("user_id", userId);
         if (profileError) throw profileError;
         if (!stillActive()) return;
+        if (socialLinksEditorLoadedForUser !== userId) {
+            updateDeveloperAvatar(avatarUrl);
+            if (message) message.textContent = "Profile details saved. Social links were left unchanged because they could not be loaded safely.";
+            if (avatarFileInput) avatarFileInput.value = "";
+            return;
+        }
         const rows = Array.from(document.querySelectorAll(".social-link-editor-row")).map(row => ({
             platform_name: row.querySelector(".social-platform-input")?.value.trim(),
             profile_url: row.querySelector(".social-url-input")?.value.trim()
