@@ -1488,7 +1488,7 @@ async function confirmDeleteEdenAccount() {
         if (!data?.success) throw new Error(data?.message || "Account deletion failed.");
         const deletedId = accountDeletionTargetId;
         window.removeSavedEdenAccount?.(deletedId);
-        try { await supabase.auth.signOut(); } catch (_) {}
+        try { await supabase.auth.signOut({ scope: "local" }); } catch (_) {}
         closeAccountDeletionDialog();
         const fanScreen = document.getElementById("fan-account-screen");
         if (fanScreen) { fanScreen.style.display = "none"; fanScreen.classList.remove("active"); }
