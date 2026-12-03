@@ -1805,8 +1805,12 @@ let activeViewedProfileId = null;
 let activeOwnProfileId = null;
 let accountSearchTimer = null;
 
+let publicProfileLoadId = 0;
 async function loadPublicProfile(targetUserId = null) {
-    const { data: { session } } = await supabase.auth.getSession();
+    const loadId = ++publicProfileLoadId;
+    const client = supabase;
+    const { data: { session } } = await client.auth.getSession();
+    if (client !== supabase || loadId !== publicProfileLoadId) return;
     const fanAccessSection = document.querySelector(".fan-access-section");
     const artistHeader = document.getElementById("artist-public-profile-header");
     const socialSection = document.getElementById("artist-public-social-section");
@@ -1829,13 +1833,15 @@ async function loadPublicProfile(targetUserId = null) {
 
     let ownProfile = null;
     if (session?.user) {
-        const { data, error } = await supabase.from("profiles")
+        const { data, error } = await client.from("profiles")
             .select("user_id, username, display_name, bio, avatar_url, role")
             .eq("user_id", session.user.id).maybeSingle();
+        if (client !== supabase || loadId !== publicProfileLoadId) return;
         if (error) console.error("Account profile load error:", error);
         ownProfile = data || null;
         activeOwnProfileId = session.user.id;
-        await window.saveEdenAccount?.(session.user, ownProfile);
+        await window.saveEdenAccount?.(session.user, ownProfile, client);
+        if (client !== supabase || loadId !== publicProfileLoadId) return;
         await renderEdenAccountCentre(session.user.id, ownProfile?.role || null);
     } else {
         activeOwnProfileId = null;
@@ -1844,17 +1850,19 @@ async function loadPublicProfile(targetUserId = null) {
 
     let profile = null;
     if (targetUserId) {
-        const { data, error } = await supabase.from("profiles")
+        const { data, error } = await client.from("profiles")
             .select("user_id, username, display_name, bio, avatar_url, role")
             .eq("user_id", targetUserId).maybeSingle();
+        if (client !== supabase || loadId !== publicProfileLoadId) return;
         if (error) console.error("Selected profile load error:", error);
         profile = data || null;
     } else if (session?.user && ownProfile) {
         profile = ownProfile;
     } else {
-        const { data, error } = await supabase.from("profiles")
+        const { data, error } = await client.from("profiles")
             .select("user_id, username, display_name, bio, avatar_url, role")
             .eq("role", "developer").limit(1).maybeSingle();
+        if (client !== supabase || loadId !== publicProfileLoadId) return;
         if (error) console.error("Public artist profile error:", error);
         profile = data || null;
     }
@@ -1912,16 +1920,18 @@ async function loadPublicProfile(targetUserId = null) {
         if (msg) msg.textContent = "";
     }
 
-    const followers = await supabase.from("account_follows").select("id", { count: "exact", head: true }).eq("following_id", profile.user_id);
-    const following = await supabase.from("account_follows").select("id", { count: "exact", head: true }).eq("follower_id", profile.user_id);
+    const followers = await client.from("account_follows").select("id", { count: "exact", head: true }).eq("following_id", profile.user_id);
+    const following = await client.from("account_follows").select("id", { count: "exact", head: true }).eq("follower_id", profile.user_id);
+    if (client !== supabase || loadId !== publicProfileLoadId) return;
     const followersCount = document.getElementById("profile-followers-count");
     const followingCount = document.getElementById("profile-following-count");
     if (followersCount) followersCount.textContent = String(followers.count || 0);
     if (followingCount) followingCount.textContent = String(following.count || 0);
 
     if (followButton && canFollowViewedProfile) {
-        const { data: existingFollow } = await supabase.from("account_follows")
+        const { data: existingFollow } = await client.from("account_follows")
             .select("id").eq("follower_id", session.user.id).eq("following_id", profile.user_id).maybeSingle();
+        if (client !== supabase || loadId !== publicProfileLoadId) return;
         followButton.textContent = existingFollow ? "Unfollow" : "Follow";
         followButton.classList.toggle("is-following", !!existingFollow);
     }
@@ -1931,9 +1941,10 @@ async function loadPublicProfile(targetUserId = null) {
     if (socialContainer) {
         socialContainer.innerHTML = "";
         if (profile.role === "developer") {
-            const { data: links, error: linksError } = await supabase.from("profile_social_links")
+            const { data: links, error: linksError } = await client.from("profile_social_links")
                 .select("platform_name, profile_url").eq("profile_user_id", profile.user_id)
                 .order("created_at", { ascending: true });
+            if (client !== supabase || loadId !== publicProfileLoadId) return;
             if (linksError) console.error("Public social links error:", linksError);
             if (!links?.length) {
                 const empty = document.createElement("p");
