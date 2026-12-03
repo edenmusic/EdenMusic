@@ -1594,7 +1594,7 @@ async function loadPublicProfile(targetUserId = null) {
     }
 
     if (socialSection) socialSection.style.display = profile.role === "developer" ? "block" : "none";
-    const socialContainer = document.getElementById("public-social-links");
+
     if (socialContainer) {
         socialContainer.innerHTML = "";
         if (profile.role === "developer") {
