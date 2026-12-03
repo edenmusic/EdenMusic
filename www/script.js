@@ -1644,7 +1644,11 @@ async function saveAccountProfile() {
     const viewedProfileId = activeViewedProfileId;
     const ownProfileId = activeOwnProfileId;
     const { data: { session }, error: sessionError } = await client.auth.getSession();
-    if (sessionError) throw sessionError;
+    if (sessionError) {
+        const message = document.getElementById("profile-edit-message");
+        if (message) message.textContent = sessionError.message || "Could not verify the active account.";
+        return;
+    }
     if (client !== supabase || !session?.user || session.user.id !== ownProfileId ||
         viewedProfileId !== session.user.id || viewedProfileId !== activeViewedProfileId) return;
     const stillActive = () => client === supabase &&
@@ -1701,7 +1705,10 @@ async function saveAccountProfile() {
         console.error("Profile update error:", error);
         if (message && client === supabase) message.textContent = error?.code === "23505" ? "That username is already taken." : (error.message || "Could not update your profile.");
     } finally {
-        if (button) { button.disabled = false; button.textContent = "Save Changes"; }
+        if (button && client === supabase && stillActive()) {
+            button.disabled = false;
+            button.textContent = "Save Changes";
+        }
     }
 }
 window.saveAccountProfile = saveAccountProfile;
