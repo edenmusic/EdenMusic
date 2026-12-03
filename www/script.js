@@ -450,13 +450,8 @@ window.saveArtistNewPassword = saveArtistNewPassword;
 async function developerLogin() {
     let pendingClient = getPendingEdenAccountLoginClient();
     if (!pendingClient) {
-        const saved = window.getSavedEdenAccounts?.() || [];
-        if (saved.length >= 7) {
-            const message = document.getElementById("developer-login-message");
-            if (message) message.textContent = "You can have a maximum of 7 accounts in the Account Centre.";
-            return;
-        }
-        // Never sign into an Artist account on top of the currently active Fan session.
+        // Keep the active account untouched while checking this Artist/Developer login.
+        // The account client enforces the seven-account limit only if this is a new account.
         beginEdenAccountLogin();
         pendingClient = getPendingEdenAccountLoginClient();
     }
