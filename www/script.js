@@ -1,5 +1,5 @@
 import { EDEN_APP_ASSETS } from "./app-assets-config.js";
-import { supabase, onEdenAuthStateChange, beginEdenAccountLogin } from './supabase.js';
+import { supabase, onEdenAuthStateChange, beginEdenAccountLogin, getPendingEdenAccountLoginClient, completeEdenAccountLogin } from './supabase.js';
 window.EDEN_APP_ASSETS = EDEN_APP_ASSETS;
 
 // Initialization
@@ -455,7 +455,8 @@ async function saveArtistNewPassword() {
 window.saveArtistNewPassword = saveArtistNewPassword;
 
 async function developerLogin() {
-    const client = supabase;
+    const pendingClient = getPendingEdenAccountLoginClient();
+    const client = pendingClient || supabase;
     const emailInput = document.getElementById("developer-email");
     const passwordInput = document.getElementById("developer-password");
     const message = document.getElementById("developer-login-message");
@@ -467,6 +468,10 @@ async function developerLogin() {
     try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (pendingClient) {
+            const activation = completeEdenAccountLogin(client, data.user.id);
+            if (activation?.error) throw activation.error;
+        }
         if (client !== supabase) return;
         const user = data.user;
         let { data: profile, error: profileError } = await client.from("profiles")
@@ -1291,7 +1296,9 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
-    section.style.display = activeUserId ? "block" : "none";
+    // The Account Centre must remain available even while a new login is pending
+    // or the active session is temporarily unavailable.
+    section.style.display = "block";
     const accountCentreToggle = document.getElementById("account-centre-toggle");
     if (accountCentreToggle) accountCentreToggle.style.display = "none";
     list.replaceChildren();
@@ -1301,14 +1308,13 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     if (artistDashboardButton) artistDashboardButton.style.display = "none";
     if (fanLogoutButton) fanLogoutButton.style.display = "none";
     if (artistLogoutButton) artistLogoutButton.style.display = "none";
-    if (!activeUserId) return;
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     const role = activeRole || activeAccount?.role || null;
-    if (role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (role === "developer" || role === "user") {
+    if (activeUserId && role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
+    if (activeUserId && (role === "developer" || role === "user")) {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
     }
-    if (role === "developer" && artistDashboardButton) {
+    if (activeUserId && role === "developer" && artistDashboardButton) {
         artistDashboardButton.style.display = "block";
     }
 
@@ -1379,7 +1385,8 @@ async function addAnotherAccount(role) {
 
     // Preserve the current account and give the new login its own persistent auth client.
     if (session?.user) await window.saveEdenAccount?.(session.user);
-    beginEdenAccountLogin();
+    if (role === "developer") beginEdenAccountLogin({ deferActivation: true });
+    else beginEdenAccountLogin();
 
     closeProfileScreen();
 
