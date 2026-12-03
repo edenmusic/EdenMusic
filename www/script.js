@@ -473,6 +473,8 @@ async function developerLogin() {
         document.getElementById("developer-controls").style.display = "flex";
         const profileScreen = document.getElementById("profile-screen");
         if (profileScreen) { profileScreen.classList.add("active"); profileScreen.style.display = ""; }
+        // Populate More Options immediately after artist authentication.
+        await renderEdenAccountCentre(user.id, profile.role);
         await loadDeveloperProfile();
         await loadFunVaultVideos();
         await loadDeveloperReleases();
