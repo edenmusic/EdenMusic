@@ -2334,12 +2334,12 @@ async function loadPublicReels() {
 
     const { data: vaultVideos, error: vaultError } = await supabase
         .from("fun_vault_videos")
-        .select("id, title, description, video_url, thumbnail_url, created_at")
+        .select("id, title, description, video_url, thumbnail_url, created_at, publisher_display_name")
         .eq("is_published", true);
 
     const { data: linkedVideos, error: linkedError } = await supabase
         .from("linked_account_content")
-        .select("id, title, description, video_url, thumbnail_url, created_at, destination")
+        .select("id, title, description, video_url, thumbnail_url, created_at, destination, publisher_display_name")
         .eq("status", "approved")
         .in("destination", ["home", "both"])
 
@@ -2379,6 +2379,7 @@ async function loadPublicReels() {
                 <span>${escapeHtml(video.sourceLabel)}</span>
                 <h3>${escapeHtml(video.title || "Untitled video")}</h3>
                 ${video.description ? `<p>${escapeHtml(video.description)}</p>` : ""}
+                ${video.publisher_display_name ? `<small class="listing-publisher-attribution">Originally published by ${escapeHtml(video.publisher_display_name)} on Eden Music</small>` : ""}
             </div>
         </article>
     `).join("");
