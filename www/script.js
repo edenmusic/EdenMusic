@@ -375,7 +375,16 @@ function showArtistLogin() {
     if (loginContainer) loginContainer.style.display = "flex";
     showArtistAuthPanel("artist-login-panel");
 }
-function showArtistRegister() { showArtistAuthPanel("artist-register-panel"); }
+function showArtistRegister() {
+    const screen = document.getElementById("fan-account-screen");
+    if (!screen) return;
+    closeProfileScreen();
+    screen.classList.add("active");
+    screen.style.display = "block";
+    showFanRegister();
+}
+window.showArtistRegister = showArtistRegister;
+
 function showArtistForgotPassword() {
     const email = document.getElementById("developer-email")?.value.trim();
     const target = document.getElementById("artist-forgot-email");
@@ -385,48 +394,6 @@ function showArtistForgotPassword() {
 window.showArtistLogin = showArtistLogin;
 window.showArtistRegister = showArtistRegister;
 window.showArtistForgotPassword = showArtistForgotPassword;
-
-async function registerArtistAccount() {
-    const client = supabase;
-    const name = document.getElementById("artist-register-name")?.value.trim();
-    const email = document.getElementById("artist-register-email")?.value.trim();
-    const password = document.getElementById("artist-register-password")?.value || "";
-    const message = document.getElementById("artist-register-message");
-    const button = document.getElementById("artist-register-button");
-    if (!name || !email || password.length < 8) {
-        if (message) message.textContent = "Enter your artist name, email, and a password of at least 8 characters.";
-        return;
-    }
-    if (button) { button.disabled = true; button.textContent = "Submitting..."; }
-    try {
-        const { data, error } = await client.auth.signUp({
-            email, password, options: { data: { display_name: name } }
-        });
-        if (error) throw error;
-        if (!data.user) throw new Error("The registration request could not be created.");
-        if (client !== supabase) throw new Error("The active account changed. Please retry the registration.");
-        const { data: sessionData, error: sessionError } = await client.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (sessionData?.session?.user?.id === data.user.id) {
-            const { error: profileError } = await client.from("profiles").upsert({
-                user_id: data.user.id, display_name: name, bio: "", avatar_url: "", role: "user"
-            }, { onConflict: "user_id" });
-            if (profileError) throw profileError;
-        }
-        if (message) message.textContent = sessionData?.session
-            ? "Request submitted. Your account is awaiting approval. Dashboard access will be enabled only after an administrator approves it."
-            : "Request created. Confirm your email, then sign in. Your artist name has been saved and access will remain pending until an administrator approves it.";
-        ["artist-register-name","artist-register-email","artist-register-password"].forEach(id => {
-            const field = document.getElementById(id); if (field) field.value = "";
-        });
-    } catch (error) {
-        console.error("Artist registration request error:", error);
-        if (message) message.textContent = error.message || "Could not submit the registration request.";
-    } finally {
-        if (button) { button.disabled = false; button.textContent = "Submit Request"; }
-    }
-}
-window.registerArtistAccount = registerArtistAccount;
 
 async function sendArtistPasswordReset() {
     const client=supabase;
@@ -1548,10 +1515,10 @@ async function loadPublicProfile(targetUserId = null) {
     const placeholder = document.getElementById("public-profile-avatar-placeholder");
     const roleLabel = document.getElementById("public-profile-role");
 
-    if (name) name.textContent = profile.display_name || (profile.role === "developer" ? "Eden" : "Eden Music Member");
+    if (name) name.textContent = profile.display_name || ((profile.role === "developer" || profile.role === "artist") ? "Eden" : "Eden Music Member");
     if (username) username.textContent = profile.username ? "@" + profile.username : "";
     if (bio) bio.textContent = profile.bio || "";
-    if (roleLabel) roleLabel.textContent = profile.role === "developer" ? "Artist" : profile.role === "fan" ? "Fan" : "Member";
+    if (roleLabel) roleLabel.textContent = (profile.role === "developer" || profile.role === "artist") ? "Artist" : profile.role === "fan" ? "Fan" : "Member";
 
     if (avatar && placeholder) {
         if (profile.avatar_url) {
@@ -1608,11 +1575,11 @@ async function loadPublicProfile(targetUserId = null) {
         }
     }
 
-    if (socialSection) socialSection.style.display = profile.role === "developer" ? "block" : "none";
+    if (socialSection) socialSection.style.display = (["artist", "developer"].includes(profile.role) ? "block" : "none");
 
     if (socialContainer) {
         socialContainer.innerHTML = "";
-        if (profile.role === "developer") {
+        if (["artist", "developer"].includes(profile.role)) {
             const { data: links, error: linksError } = await client.from("profile_social_links")
                 .select("platform_name, profile_url").eq("profile_user_id", profile.user_id)
                 .order("created_at", { ascending: true });
@@ -1867,7 +1834,7 @@ async function searchAccounts() {
         type: "Account",
         title: item.display_name || "Eden Music Member",
         subtitle: (item.username ? "@" + item.username : "No username") + " · " +
-            (item.role === "developer" ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
+            ((item.role === "developer" || item.role === "artist") ? "Artist" : item.role === "fan" ? "Fan" : "Member"),
         image: item.avatar_url,
         action: async () => {
             closeGlobalSearch();
@@ -2470,114 +2437,58 @@ async function saveFanNewPassword() {
 window.saveFanNewPassword = saveFanNewPassword;
 
 async function registerFanAccount() {
+    const pendingClient = getPendingEdenAccountLoginClient();
+    const client = pendingClient || supabase;
     const nameInput = document.getElementById("fan-register-name");
     const emailInput = document.getElementById("fan-register-email");
     const passwordInput = document.getElementById("fan-register-password");
     const message = document.getElementById("fan-register-message");
     const button = document.getElementById("fan-register-button");
-
     const displayName = nameInput?.value.trim();
     const email = emailInput?.value.trim();
     const password = passwordInput?.value;
-
-    if (!displayName) {
-        if (message) message.textContent = "Please enter your display name.";
-        return;
-    }
-
-    if (!email) {
-        if (message) message.textContent = "Please enter your email.";
-        return;
-    }
-
-    if (!password || password.length < 6) {
-        if (message) message.textContent = "Password must be at least 6 characters.";
-        return;
-    }
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = "Creating account...";
-    }
-
-    const { data, error } = await supabase.auth.signUp({
-        email,
-        password
-    });
-
-    if (error) {
-        console.error("Fan registration error:", error);
-        if (message) message.textContent = error.message;
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Create Account";
+    if (!displayName) { if (message) message.textContent = "Please enter your display name."; return; }
+    if (!email) { if (message) message.textContent = "Please enter your email."; return; }
+    if (!password || password.length < 6) { if (message) message.textContent = "Password must be at least 6 characters."; return; }
+    if (button) { button.disabled = true; button.textContent = "Creating account..."; }
+    try {
+        const { data, error } = await client.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+        if (error) throw error;
+        const user = data?.user;
+        if (!user) throw new Error("Account could not be created.");
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData?.session) {
+            if (message) message.textContent = "Account created. Confirm your email, then sign in to finish setting up your Fan account.";
+            if (nameInput) nameInput.value = "";
+            if (emailInput) emailInput.value = "";
+            if (passwordInput) passwordInput.value = "";
+            return;
         }
-        return;
-    }
-
-    const user = data?.user;
-
-    if (!user) {
-        if (message) message.textContent = "Account could not be created.";
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Create Account";
+        if (sessionData.session.user.id !== user.id) throw new Error("The new account session could not be verified.");
+        const { error: profileError } = await client.from("profiles").upsert({
+            user_id: user.id, display_name: displayName, bio: "", avatar_url: "", role: "fan"
+        }, { onConflict: "user_id" });
+        if (profileError) throw profileError;
+        if (pendingClient) {
+            const activation = await completeEdenAccountLogin(client, user.id);
+            if (activation?.error) throw activation.error;
         }
-        return;
-    }
-
-    const { data: sessionData } = await supabase.auth.getSession();
-
-    if (!sessionData?.session) {
-        if (message) {
-            message.textContent = "Account created. Please confirm your email, then sign in to finish setting up your fan profile.";
-        }
-
+        if (client !== supabase) return;
+        await window.saveEdenAccount?.(user, { user_id: user.id, display_name: displayName, role: "fan", avatar_url: "" }, client);
+        if (message) message.textContent = "Account created successfully. Your account is ready.";
         if (nameInput) nameInput.value = "";
         if (emailInput) emailInput.value = "";
         if (passwordInput) passwordInput.value = "";
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Create Account";
-        }
-
-        return;
+        await refreshActiveAccountUI();
+    } catch (error) {
+        console.error("Fan registration error:", error);
+        if (message) message.textContent = error.message || "Could not create the account.";
+    } finally {
+        if (button) { button.disabled = false; button.textContent = "Create Account"; }
     }
-
-    const { error: profileError } = await supabase
-        .from("profiles")
-        .insert({
-            user_id: user.id,
-            display_name: displayName,
-            bio: "",
-            avatar_url: "",
-            role: "fan"
-        });
-
-    if (profileError) {
-        console.error("Fan profile creation error:", profileError);
-        if (message) message.textContent = "Account created, but the fan profile could not be saved.";
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Create Account";
-        }
-        return;
-    }
-
-    if (message) message.textContent = "Account created successfully! You can now enter the Fan Vault.";
-
-    if (nameInput) nameInput.value = "";
-    if (emailInput) emailInput.value = "";
-    if (passwordInput) passwordInput.value = "";
-
-    if (button) {
-        button.disabled = false;
-        button.textContent = "Create Account";
-    }
-
-    await loadFanAccount();
 }
+window.registerFanAccount = registerFanAccount;
 
 async function loginFanAccount() {
     const pendingClient = getPendingEdenAccountLoginClient();
