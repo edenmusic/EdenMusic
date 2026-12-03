@@ -96,7 +96,7 @@ function renderSongList() {
             <div class="song-details">
                 <h3>${track.title}</h3>
                 <p>${track.artist} • R&B</p>
-                ${track.publisherDisplayName ? `<small class="listing-publisher-attribution">Originally published by ${escapeHTML(track.publisherDisplayName)} on Eden Music</small>` : ""}
+                ${track.publisherDisplayName ? `<small class="listing-publisher-attribution">Originally published by ${escapeHtml(track.publisherDisplayName)} on Eden Music</small>` : ""}
             </div>
             <span class="song-duration">${duration}</span>
             <button class="song-play" onclick="playSong('${track.id}')">▶</button>
@@ -3445,7 +3445,7 @@ async function loadFanVaultMerchandise() {
 
     const { data: merch, error } = await supabase
         .from("merchandise")
-        .select("id, name, description, price, currency, image_url, stock, is_preorder")
+        .select("id, name, description, price, currency, image_url, stock, is_preorder, publisher_display_name")
         .eq("is_available", true)
 
     if (error) {
@@ -3482,6 +3482,7 @@ async function loadFanVaultMerchandise() {
                 <h4>${item.name}</h4>
 
                 <p>${item.description || ""}</p>
+                ${item.publisher_display_name ? `<small class="listing-publisher-attribution">Originally published by ${escapeHtml(item.publisher_display_name)} on Eden Music</small>` : ""}
 
                 <strong>
                     ${item.currency} ${Number(item.price).toLocaleString()}
@@ -5181,7 +5182,7 @@ async function loadFanVaultUpcomingEvents() {
     
     const { data, error } = await supabase
         .from("upcoming_events")
-        .select("id, title, description, event_date, broadcast_live, image_url, price, currency, is_preorder, is_available, stock")
+        .select("id, title, description, event_date, broadcast_live, image_url, price, currency, is_preorder, is_available, stock, publisher_display_name")
         .gte("event_date", new Date().toISOString())
         .gte("event_date", new Date().toISOString())
         .order("event_date", { ascending: true });
@@ -5259,6 +5260,7 @@ async function loadFanVaultUpcomingEvents() {
             '<p>' +
             description +
             '</p>' +
+            (event.publisher_display_name ? '<small class="listing-publisher-attribution">Originally published by ' + escapeHtml(event.publisher_display_name) + ' on Eden Music</small>' : '') +
             '<p>' +
             date.toLocaleString([], {
                 dateStyle: "medium",
@@ -6195,7 +6197,7 @@ async function loadHomeUpcomingShows() {
 
     let { data, error } = await supabase
         .from("upcoming_events")
-        .select("id, title, description, event_date, broadcast_live")
+        .select("id, title, description, event_date, broadcast_live, publisher_display_name")
         .gte("event_date", new Date().toISOString())
         .order("event_date", { ascending: true })
         .limit(3);
@@ -6250,6 +6252,7 @@ async function loadHomeUpcomingShows() {
                             minute: "2-digit"
                         })
                     }</p>
+                    ${event.publisher_display_name ? `<small class="listing-publisher-attribution">Originally published by ${escapeHtml(event.publisher_display_name)} on Eden Music</small>` : ""}
                 </div>
 
                 <div class="concert-status">
