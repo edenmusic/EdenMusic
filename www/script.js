@@ -1223,15 +1223,47 @@ function selectProfileContentTab(tab) {
 }
 window.selectProfileContentTab = selectProfileContentTab;
 
+let profileMoreOptionsRequestId = 0;
+
 function toggleProfileMoreOptions(forceOpen) {
     const menu = document.getElementById("profile-more-options-menu");
     const button = document.getElementById("profile-more-options-button");
     if (!menu || !button) return;
-    const shouldOpen = typeof forceOpen === "boolean"
-        ? forceOpen
-        : menu.style.display === "none";
+    const isOpen = button.getAttribute("aria-expanded") === "true";
+    const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
     menu.style.display = shouldOpen ? "block" : "none";
     button.setAttribute("aria-expanded", String(shouldOpen));
+    if (!shouldOpen) return;
+
+    // Rebuild the account controls when opening the menu. This avoids relying
+    // on a previous profile-screen load having completed after artist login.
+    const client = supabase;
+    const requestId = ++profileMoreOptionsRequestId;
+    (async () => {
+        try {
+            const { data: { session }, error: sessionError } = await client.auth.getSession();
+            if (sessionError) throw sessionError;
+            if (client !== supabase || requestId !== profileMoreOptionsRequestId) return;
+            if (!session?.user) {
+                await renderEdenAccountCentre(null);
+                return;
+            }
+            const { data: profile, error: profileError } = await client.from("profiles")
+                .select("user_id, role, display_name, avatar_url")
+                .eq("user_id", session.user.id).maybeSingle();
+            if (client !== supabase || requestId !== profileMoreOptionsRequestId) return;
+            if (profileError) console.error("More Options account load error:", profileError);
+            if (profile) await window.saveEdenAccount?.(session.user, profile, client);
+            if (client !== supabase || requestId !== profileMoreOptionsRequestId) return;
+            await renderEdenAccountCentre(session.user.id, profile?.role || null);
+        } catch (error) {
+            if (client === supabase && requestId === profileMoreOptionsRequestId) {
+                console.error("More Options menu refresh error:", error);
+                const section = document.getElementById("account-centre-section");
+                if (section) section.style.display = "block";
+            }
+        }
+    })();
 }
 
 function closeProfileMoreOptionsOnOutsideClick(event) {
