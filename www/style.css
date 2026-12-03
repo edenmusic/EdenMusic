@@ -3622,3 +3622,74 @@ body.global-search-open { overflow: hidden; }
 .artist-subscription-procedure ol { padding-left: 21px; color: #d8d2e4; line-height: 1.65; }
 .artist-subscription-procedure li + li { margin-top: 7px; }
 .artist-subscription-screen .artist-subscription-section { margin-top: 0; }
+
+
+/* Account deletion confirmation */
+.account-centre-actions { flex: 0 0 auto; }
+.account-centre-delete {
+    border: 1px solid rgba(255, 95, 110, .45);
+    border-radius: 10px;
+    padding: 9px 12px;
+    color: #ff9aa5;
+    background: rgba(255, 75, 90, .09);
+    font: inherit;
+    cursor: pointer;
+}
+.account-centre-delete:hover { background: rgba(255, 75, 90, .16); }
+.account-deletion-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(0,0,0,.78);
+}
+.account-deletion-panel {
+    position: relative;
+    width: min(520px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 26px;
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 20px;
+    color: #f6f2fb;
+    background: #17131f;
+    box-shadow: 0 18px 55px rgba(0,0,0,.55);
+}
+.account-deletion-panel h2 { margin: 8px 0 12px; }
+.account-deletion-panel p { color: var(--muted, #b8b0c4); line-height: 1.55; }
+.account-deletion-close {
+    position: absolute;
+    top: 12px;
+    right: 15px;
+    border: 0;
+    color: #fff;
+    background: transparent;
+    font-size: 28px;
+}
+.account-deletion-choices {
+    display: grid;
+    gap: 13px;
+    margin: 20px 0;
+    padding: 15px;
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 12px;
+}
+.account-deletion-choices legend { padding: 0 6px; font-weight: 700; }
+.account-deletion-choices label,
+.account-deletion-confirm { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.account-deletion-choices input,
+.account-deletion-confirm input { margin-top: 4px; flex: 0 0 auto; }
+.account-deletion-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.account-deletion-actions .account-deletion-danger {
+    border: 1px solid #b93d4c;
+    color: #fff;
+    background: #8d2634;
+}
+#account-deletion-message { color: #ffb4bd; min-height: 1.3em; }
+@media (max-width: 480px) {
+    .account-centre-actions { width: 100%; justify-content: flex-start; flex-direction: row; }
+    .account-deletion-panel { padding: 22px 18px; }
+}
