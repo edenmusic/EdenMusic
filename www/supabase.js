@@ -61,7 +61,7 @@ function createAccountClient(storageKey) {
             writeStorageMap(map);
             storeEdenSession(session, client === supabase);
             if (client === supabase) {
-                Promise.resolve().then(() => saveEdenAccount(session.user));
+                Promise.resolve().then(() => saveEdenAccount(session.user, null, client));
             }
         } else if (event === "SIGNED_OUT" && localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY)) {
             const activeId = localStorage.getItem(EDEN_ACTIVE_ACCOUNT_KEY);
@@ -119,7 +119,8 @@ function storeEdenSession(session, makeActive = true) {
         last_used_at: new Date().toISOString()
     };
     if (existing >= 0) accounts[existing] = entry;
-    else accounts.push(entry);
+    else if (accounts.length < 7) accounts.push(entry);
+    else return;
     writeEdenAccounts(accounts);
     if (makeActive) localStorage.setItem(EDEN_ACTIVE_ACCOUNT_KEY, user.id);
 }
@@ -142,13 +143,13 @@ export function getSavedEdenAccounts() {
     return readEdenAccounts().sort((a, b) => (b.last_used_at || "").localeCompare(a.last_used_at || ""));
 }
 
-export async function saveEdenAccount(user, profile = null) {
-    if (!user?.id) return;
-    const { data: { session } } = await supabase.auth.getSession();
+export async function saveEdenAccount(user, profile = null, client = supabase) {
+    if (!user?.id || !client) return;
+    const { data: { session } } = await client.auth.getSession();
     if (session?.user?.id === user.id) storeEdenSession(session);
     let accountProfile = profile;
     if (!accountProfile) {
-        const { data } = await supabase.from("profiles")
+        const { data } = await client.from("profiles")
             .select("role, display_name, avatar_url")
             .eq("user_id", user.id)
             .maybeSingle();
@@ -167,7 +168,8 @@ export async function saveEdenAccount(user, profile = null) {
         last_used_at: new Date().toISOString()
     };
     if (existing >= 0) accounts[existing] = updated;
-    else accounts.push(updated);
+    else if (accounts.length < 7) accounts.push(updated);
+    else return;
     writeEdenAccounts(accounts);
 }
 
@@ -229,7 +231,7 @@ export async function switchSavedEdenAccount(userId) {
         try { callback("ACCOUNT_SWITCHED", session); }
         catch (callbackError) { console.error("Eden auth subscriber error:", callbackError); }
     }
-    await saveEdenAccount(session.user);
+    await saveEdenAccount(session.user, null, targetClient);
     return { data: { session }, error: null };
 }
 
@@ -287,7 +289,7 @@ if (legacySession?.user?.id) {
         legacyClient.auth.onAuthStateChange((event, session) => {
             if (session?.user) {
                 storeEdenSession(session);
-                Promise.resolve().then(() => saveEdenAccount(session.user));
+                Promise.resolve().then(() => saveEdenAccount(session.user, null, legacyClient));
             }
             for (const callback of authSubscribers) {
                 try { callback(event, session); }
