@@ -504,7 +504,7 @@ async function artistLogin() {
         if (passwordInput) passwordInput.value = "";
         await refreshActiveAccountUI();
         if (message) message.textContent = access.has_artist_access ? "" :
-            "Artist account added. Its subscription has expired; renew it from the Account screen to restore Artist features.";
+            "Artist account added. An active subscription is required for Artist features. Subscribe or renew from the Account screen to restore access.";
     } catch (error) {
         console.error("Artist sign-in error:", error);
         if (message) message.textContent = error.message || "Sign in failed. Check your details and try again.";
