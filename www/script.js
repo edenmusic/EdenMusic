@@ -1301,6 +1301,39 @@ document.addEventListener("keydown", event => {
 
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
+async function openArtistSubscriptionScreen() {
+    const screen = document.getElementById("artist-subscription-screen");
+    const message = document.getElementById("artist-subscription-message");
+    if (!screen) return;
+    toggleProfileMoreOptions(false);
+    screen.style.display = "block";
+    screen.scrollTop = 0;
+    if (message) message.textContent = "Loading your subscription details...";
+    try {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session?.user) {
+            if (message) message.textContent = "Please sign in to an Eden Music account to view or purchase an Artist subscription.";
+            return;
+        }
+        const { data: profile, error } = await supabase.from("profiles")
+            .select("user_id, role, display_name")
+            .eq("user_id", session.user.id).maybeSingle();
+        if (error) throw error;
+        if (!profile) throw new Error("Your account profile could not be found.");
+        await loadArtistSubscriptionPanel(profile, supabase);
+    } catch (error) {
+        console.error("Artist subscription screen error:", error);
+        if (message) message.textContent = error.message || "Could not load subscription information.";
+    }
+}
+function closeArtistSubscriptionScreen() {
+    const screen = document.getElementById("artist-subscription-screen");
+    if (screen) screen.style.display = "none";
+}
+window.openArtistSubscriptionScreen = openArtistSubscriptionScreen;
+window.closeArtistSubscriptionScreen = closeArtistSubscriptionScreen;
+
 async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
@@ -1382,7 +1415,7 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     }
 }
 
-async function addAnotherAccount(role) {
+async function addAnotherAccount() {
     const savedAccounts = window.getSavedEdenAccounts?.() || [];
     if (savedAccounts.length >= 7) {
         const message = document.getElementById("account-centre-message");
@@ -1391,34 +1424,21 @@ async function addAnotherAccount(role) {
     }
     const { data: { session } } = await supabase.auth.getSession();
 
-    // Preserve the current account and give the new login its own persistent auth client.
+    // Every newly created Eden Music account starts as a Fan.
+    // Preserve the current account until the new credentials are verified.
     if (session?.user) await window.saveEdenAccount?.(session.user);
-    // Keep the current account active for both account types until the new
-    // credentials are verified and the account role is accepted.
     beginEdenAccountLogin();
-
     closeProfileScreen();
 
-    if (role === "fan") {
-        const screen = document.getElementById("fan-account-screen");
-        if (!screen) {
-            console.error("Fan account screen not found.");
-            return;
-        }
-        screen.classList.add("active");
-        screen.style.display = "block";
-        showFanLogin();
+    const screen = document.getElementById("fan-account-screen");
+    if (!screen) {
+        console.error("Fan account screen not found.");
         return;
     }
-
-    const dashboard = document.getElementById("artist-dashboard");
-    if (dashboard) {
-        dashboard.classList.add("login-required");
-        dashboard.style.display = "block";
-    }
-    showArtistLogin();
+    screen.classList.add("active");
+    screen.style.display = "block";
+    showFanLogin();
 }
-
 window.addAnotherAccount = addAnotherAccount;
 
 let activeViewedProfileId = null;
@@ -8176,7 +8196,6 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
     const plansList = document.getElementById("artist-subscription-plan-list");
     const message = document.getElementById("artist-subscription-message");
     if (!section || !profile || !client) return;
-    if (profile.role === "artist") { section.style.display = "none"; return; }
     section.style.display = "block";
     if (plansList) plansList.replaceChildren();
     if (message) message.textContent = "Loading subscription information...";
@@ -8193,7 +8212,7 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
         if (description) description.textContent = active && subscription?.ends_at
             ? "Your Artist features are active until " + new Date(subscription.ends_at).toLocaleDateString() + "."
             : isArtist ? "Your Artist identity is permanent. Renew your subscription to restore paid Artist features."
-            : "Choose a plan. Successful payment verification automatically upgrades your Fan account to Artist.";
+            : "Choose a monthly plan. Successful payment verification automatically upgrades your Fan account to Artist.";
         if (message) message.textContent = "";
         const plans = plansResult.data || [];
         if (!plans.length) {
