@@ -536,6 +536,7 @@ async function loadDeveloperReleases(client = supabase, userId = developerUserId
     }
 }
 async function saveSongToSupabase() {
+    const client = supabase, userId = developerUserId;
     const titleInput = document.getElementById("song-title-input");
     const artistInput = document.getElementById("song-artist-input");
     const audioInput = document.getElementById("song-audio-input");
@@ -543,154 +544,68 @@ async function saveSongToSupabase() {
     const videoInput = document.getElementById("song-video-input");
     const lyricsInput = document.getElementById("song-lyrics-input");
     const saveButton = document.getElementById("save-song-button");
-
-    const title = titleInput?.value.trim();
-    const artist = artistInput?.value.trim() || "Eden";
-    const audioFile = audioInput?.files[0];
-    const coverFile = coverInput?.files[0];
-    const videoFile = videoInput?.files[0];
+    const title = titleInput?.value.trim(), artist = artistInput?.value.trim() || "Eden";
+    const audioFile = audioInput?.files?.[0], coverFile = coverInput?.files?.[0], videoFile = videoInput?.files?.[0];
     const lyrics = lyricsInput?.value.trim() || "";
-
-    if (!title) {
-        alert("Please enter a song title.");
-        return;
-    }
-
-    if (!audioFile) {
-        alert("Please select an audio file.");
-        return;
-    }
-
-    if (!coverFile) {
-        alert("Please select cover artwork.");
-        return;
-    }
-
+    if (!userId) { alert("Artist access is required."); return; }
+    if (!title || !audioFile || !coverFile) { alert("Enter a song title and select both audio and cover artwork."); return; }
+    if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Uploading..."; }
+    const uploadedPaths = [];
     try {
-        if (saveButton) {
-            saveButton.disabled = true;
-            saveButton.textContent = "Uploading...";
-        }
-
-        const safeTitle = title
-            .replace(/[^a-zA-Z0-9-_]/g, "_")
-            .replace(/_+/g, "_");
-
+        const { data: { user }, error: authError } = await client.auth.getUser();
+        if (authError) throw authError;
+        if (client !== supabase || user?.id !== userId) throw new Error("The active account changed. Please retry.");
+        const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
+        if (profileError) throw profileError;
+        if (profile?.role !== "developer") throw new Error("Artist approval is required to publish songs.");
+        const safeTitle = title.replace(/[^a-zA-Z0-9-_]/g, "_").replace(/_+/g, "_");
         const timestamp = Date.now();
-
-        const audioPath = `${timestamp}_${safeTitle}${audioFile.name.substring(audioFile.name.lastIndexOf("."))}`;
-        const coverPath = `${timestamp}_${safeTitle}_cover${coverFile.name.substring(coverFile.name.lastIndexOf("."))}`;
-
-        const { error: audioUploadError } = await supabase
-            .storage
-            .from("song")
-            .upload(audioPath, audioFile, {
-                cacheControl: "3600",
-                upsert: false
-            });
-
-        if (audioUploadError) {
-            throw audioUploadError;
+        const ext = file => file.name.substring(file.name.lastIndexOf("."));
+        const audioPath = `${userId}/${timestamp}_${safeTitle}${ext(audioFile)}`;
+        const coverPath = `${userId}/${timestamp}_${safeTitle}_cover${ext(coverFile)}`;
+        for (const [path,file] of [[audioPath,audioFile],[coverPath,coverFile]]) {
+            const { error } = await client.storage.from("songs").upload(path,file,{cacheControl:"3600",upsert:false});
+            if (error) throw error;
+            uploadedPaths.push(path);
+            if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Upload cancelled.");
         }
-
-        const { error: coverUploadError } = await supabase
-            .storage
-            .from("song")
-            .upload(coverPath, coverFile, {
-                cacheControl: "3600",
-                upsert: false
-            });
-
-        if (coverUploadError) {
-            throw coverUploadError;
-        }
-
         let videoUrl = "";
-
         if (videoFile) {
-            const videoExtension = videoFile.name.substring(videoFile.name.lastIndexOf("."));
-            const videoPath = `${timestamp}_${safeTitle}_video${videoExtension}`;
-
-            const { error: videoUploadError } = await supabase
-                .storage
-                .from("song")
-                .upload(videoPath, videoFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (videoUploadError) {
-                throw videoUploadError;
-            }
-
-            const { data: videoPublicData } = supabase
-                .storage
-            .from("songs")
-            .getPublicUrl(videoPath);
-
-            videoUrl = videoPublicData.publicUrl;
+            const videoPath = `${userId}/${timestamp}_${safeTitle}_video${ext(videoFile)}`;
+            const { error } = await client.storage.from("songs").upload(videoPath,videoFile,{cacheControl:"3600",upsert:false});
+            if (error) throw error;
+            uploadedPaths.push(videoPath);
+            videoUrl = client.storage.from("songs").getPublicUrl(videoPath).data?.publicUrl || "";
         }
-
-        const { data: audioPublicData } = supabase
-            .storage
-            .from("songs")
-            .getPublicUrl(audioPath);
-
-        const { data: coverPublicData } = supabase
-            .storage
-            .from("songs")
-            .getPublicUrl(coverPath);
-
-        const audioUrl = audioPublicData.publicUrl;
-        const coverUrl = coverPublicData.publicUrl;
-
-        const audio = new Audio();
-        audio.src = audioUrl;
-
-        const duration = await new Promise((resolve, reject) => {
-            audio.addEventListener("loadedmetadata", () => {
-                resolve(Math.round(audio.duration));
-            });
-
-            audio.addEventListener("error", () => {
-                resolve(0);
-            });
+        const audioUrl = client.storage.from("songs").getPublicUrl(audioPath).data?.publicUrl;
+        const coverUrl = client.storage.from("songs").getPublicUrl(coverPath).data?.publicUrl;
+        if (!audioUrl || !coverUrl) throw new Error("Could not create public URLs for the uploaded files.");
+        const audio = new Audio(); audio.src = audioUrl;
+        const duration = await new Promise(resolve => {
+            const finish = value => { audio.removeEventListener("loadedmetadata", onLoaded); audio.removeEventListener("error", onError); resolve(value); };
+            const onLoaded = () => finish(Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0);
+            const onError = () => finish(0);
+            audio.addEventListener("loadedmetadata",onLoaded,{once:true}); audio.addEventListener("error",onError,{once:true});
+            audio.load();
         });
-
-        const { error: insertError } = await supabase
-            .from("song")
-            .insert({
-                title: title,
-                artist: artist,
-                duration: duration,
-                audio_url: audioUrl,
-                cover_url: coverUrl,
-                video_url: videoUrl,
-                lyrics: lyrics
-            });
-
-        if (insertError) {
-            throw insertError;
-        }
-
+        if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Please retry.");
+        const { error: insertError } = await client.from("song").insert({title,artist,duration,audio_url:audioUrl,cover_url:coverUrl,video_url:videoUrl,lyrics});
+        if (insertError) throw insertError;
+        uploadedPaths.length = 0;
         alert("Song saved successfully!");
-
-        titleInput.value = "";
-        artistInput.value = "Eden";
-        audioInput.value = "";
-        coverInput.value = "";
-        lyricsInput.value = "";
-
+        titleInput.value=""; if(artistInput)artistInput.value="Eden"; audioInput.value=""; coverInput.value="";
+        if(videoInput)videoInput.value=""; if(lyricsInput)lyricsInput.value="";
         await loadSongsFromSupabase();
-
+        await loadDeveloperReleases(client,userId);
     } catch (error) {
-        console.error("Save song error:", error);
-        alert("Could not save the song. Check the browser console for details.");
-    } finally {
-        if (saveButton) {
-            saveButton.disabled = false;
-            saveButton.textContent = "Save Song";
+        console.error("Save song error:",error);
+        if (client === supabase) alert(error.message || "Could not save the song. Check the browser console for details.");
+        if (uploadedPaths.length) {
+            const { error: cleanupError } = await client.storage.from("songs").remove(uploadedPaths);
+            if (cleanupError) console.warn("Song upload cleanup error:",cleanupError);
         }
+    } finally {
+        if(saveButton){saveButton.disabled=false;saveButton.textContent="Save Song";}
     }
 }
 
@@ -998,314 +913,122 @@ async function loadFunVaultVideos(client = supabase, userId = developerUserId) {
 }
 
 async function editFunVaultVideo(videoId) {
-    if (!videoId) return;
-
-    const { data: video, error } = await supabase
-        .from("fun_vault_videos")
-        .select("id, title, description, is_published")
-        .eq("id", videoId)
-        .single();
-
-    if (error || !video) {
-        console.error("Load Fun Vault video error:", error);
-        showMessage("Could not load video.");
-        return;
-    }
-
-    const titleInput = document.getElementById("fun-vault-title");
-    const descriptionInput = document.getElementById("fun-vault-description");
-    const publishedInput = document.getElementById("fun-vault-published");
-    const message = document.getElementById("fun-vault-save-message");
-
-    if (titleInput) titleInput.value = video.title || "";
-    if (descriptionInput) descriptionInput.value = video.description || "";
-    if (publishedInput) publishedInput.checked = !!video.is_published;
-
-    const button = document.getElementById("save-fun-vault-button");
-
-    if (button) {
-        button.textContent = "💾 Update Fun Vault Video";
-        button.onclick = () => updateFunVaultVideo(videoId);
-    }
-
-    if (message) {
-        message.textContent = "Editing this Fun Vault video."; 
-    }
-
-    document.getElementById("fun-vault-controls")?.scrollIntoView({
-        behavior: "smooth"
-    });
+    const client=supabase,userId=developerUserId;if(!videoId||!userId)return;
+    try{
+        const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
+        if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
+        const {data:video,error}=await client.from("fun_vault_videos").select("id,title,description,is_published").eq("id",videoId).single();
+        if(error)throw error;if(client!==supabase||userId!==developerUserId)return;
+        const titleInput=document.getElementById("fun-vault-title"),descriptionInput=document.getElementById("fun-vault-description");
+        const publishedInput=document.getElementById("fun-vault-published"),message=document.getElementById("fun-vault-save-message");
+        if(titleInput)titleInput.value=video.title||"";if(descriptionInput)descriptionInput.value=video.description||"";
+        if(publishedInput)publishedInput.checked=!!video.is_published;
+        const button=document.getElementById("save-fun-vault-button");
+        if(button){button.textContent="💾 Update Fun Vault Video";button.onclick=()=>updateFunVaultVideo(videoId);}
+        if(message)message.textContent="Editing this Fun Vault video.";
+        document.getElementById("fun-vault-controls")?.scrollIntoView({behavior:"smooth"});
+    }catch(error){console.error("Load Fun Vault video error:",error);showMessage(error.message||"Could not load video.");}
 }
 
 async function updateFunVaultVideo(videoId) {
-    if (!videoId) return;
-
-    const title = document.getElementById("fun-vault-title")?.value.trim();
-    const description = document.getElementById("fun-vault-description")?.value.trim() || "";
-    const isPublished = document.getElementById("fun-vault-published")?.checked ?? true;
-    const message = document.getElementById("fun-vault-save-message");
-
-    if (!title) {
-        if (message) message.textContent = "Please enter a video title.";
-        return;
-    }
-
-    const videoFile = document.getElementById("fun-vault-video-input")?.files?.[0];
-
-    let videoUrl;
-
-    if (videoFile) {
-        const { data: oldVideo } = await supabase
-            .from("fun_vault_videos")
-            .select("video_url")
-            .eq("id", videoId)
-            .single();
-
-        const fileExtension = videoFile.name.split(".").pop()?.toLowerCase() || "mp4";
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-
-        const filePath = `${user.id}/${crypto.randomUUID()}.${fileExtension}`;
-
-        const { error: uploadError } = await supabase.storage
-            .from("fun-vault-videos")
-            .upload(filePath, videoFile, {
-                upsert: false,
-                contentType: videoFile.type
-            });
-
-        if (uploadError) {
-            console.error("Replacement video upload error:", uploadError);
-            if (message) message.textContent = "Could not upload replacement video.";
-            return;
+    const client=supabase,userId=developerUserId;
+    if(!videoId||!userId)return;
+    const title=document.getElementById("fun-vault-title")?.value.trim();
+    const description=document.getElementById("fun-vault-description")?.value.trim()||"";
+    const isPublished=document.getElementById("fun-vault-published")?.checked??true;
+    const message=document.getElementById("fun-vault-save-message"),videoFile=document.getElementById("fun-vault-video-input")?.files?.[0];
+    if(!title){if(message)message.textContent="Please enter a video title.";return}
+    let newPath=null,oldVideoUrl="";
+    try{
+        const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
+        if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
+        const {data:oldVideo,error:fetchError}=await client.from("fun_vault_videos").select("video_url").eq("id",videoId).single();
+        if(fetchError)throw fetchError;oldVideoUrl=oldVideo?.video_url||"";
+        let videoUrl;
+        if(videoFile){
+            const ext=videoFile.name.split(".").pop()?.toLowerCase()||"mp4";
+            newPath=`${userId}/${crypto.randomUUID()}.${ext}`;
+            const {error:uploadError}=await client.storage.from("fun-vault-videos").upload(newPath,videoFile,{upsert:false,contentType:videoFile.type});
+            if(uploadError)throw uploadError;
+            videoUrl=client.storage.from("fun-vault-videos").getPublicUrl(newPath).data?.publicUrl;
+            if(!videoUrl)throw new Error("Could not create the replacement video URL.");
         }
-
-        const { data: publicUrlData } = supabase.storage
-            .from("fun-vault-videos")
-            .getPublicUrl(filePath);
-
-        videoUrl = publicUrlData?.publicUrl;
-
-        if (videoUrl && oldVideo?.video_url) {
-            const marker = "/storage/v1/object/public/fun-vault-videos/";
-            if (oldVideo.video_url.includes(marker)) {
-                const oldPath = decodeURIComponent(oldVideo.video_url.split(marker)[1]);
-                await supabase.storage.from("fun-vault-videos").remove([oldPath]);
-            }
+        if(client!==supabase||userId!==developerUserId)throw new Error("The active account changed. Update cancelled.");
+        const updateData={title,description,is_published:isPublished};if(videoUrl)updateData.video_url=videoUrl;
+        const {error}=await client.from("fun_vault_videos").update(updateData).eq("id",videoId);
+        if(error)throw error;
+        newPath=null;
+        if(videoFile&&oldVideoUrl){
+            const marker="/storage/v1/object/public/fun-vault-videos/";
+            if(oldVideoUrl.includes(marker)){const oldPath=decodeURIComponent(oldVideoUrl.split(marker)[1]);const {error:removeError}=await client.storage.from("fun-vault-videos").remove([oldPath]);if(removeError)console.warn("Old Fun Vault video cleanup error:",removeError);}
         }
+        if(message)message.textContent="Fun Vault video updated successfully!";
+        document.getElementById("fun-vault-title").value="";document.getElementById("fun-vault-description").value="";
+        document.getElementById("fun-vault-video-input").value="";
+        const publishedInput=document.getElementById("fun-vault-published");if(publishedInput)publishedInput.checked=true;
+        const button=document.getElementById("save-fun-vault-button");if(button){button.textContent="Upload Fun Vault Video";button.onclick=saveFunVaultVideo;}
+        await loadFunVaultVideos(client,userId);
+    }catch(error){
+        console.error("Update Fun Vault video error:",error);
+        if(message&&client===supabase)message.textContent=error.message||"Could not update video.";
+        if(newPath){const {error:cleanupError}=await client.storage.from("fun-vault-videos").remove([newPath]);if(cleanupError)console.warn("Replacement video cleanup error:",cleanupError);}
     }
-
-    const updateData = {
-        title,
-        description,
-        is_published: isPublished
-    };
-
-    if (videoUrl) updateData.video_url = videoUrl;
-
-    const { error } = await supabase
-        .from("fun_vault_videos")
-        .update(updateData)
-        .eq("id", videoId);
-
-    if (error) {
-        console.error("Update Fun Vault video error:", error);
-        if (message) message.textContent = "Could not update video.";
-        return;
-    }
-
-    if (message) message.textContent = "Fun Vault video updated successfully!";
-
-    document.getElementById("fun-vault-title").value = "";
-    document.getElementById("fun-vault-description").value = "";
-    document.getElementById("fun-vault-video-input").value = "";
-
-    const publishedInput = document.getElementById("fun-vault-published");
-    if (publishedInput) publishedInput.checked = true;
-
-    const button = document.getElementById("save-fun-vault-button");
-    if (button) {
-        button.textContent = "Upload Fun Vault Video";
-        button.onclick = saveFunVaultVideo;
-    }
-
-    await loadFunVaultVideos();
 }
 
 window.editFunVaultVideo = editFunVaultVideo;
 window.updateFunVaultVideo = updateFunVaultVideo;
 
 async function saveFunVaultVideo() {
-    const titleInput = document.getElementById("fun-vault-title");
-    const descriptionInput = document.getElementById("fun-vault-description");
-    const videoInput = document.getElementById("fun-vault-video-input");
-    const publishedInput = document.getElementById("fun-vault-published");
-    const message = document.getElementById("fun-vault-save-message");
-    const button = document.getElementById("save-fun-vault-button");
-
-    const title = titleInput?.value.trim();
-    const description = descriptionInput?.value.trim() || "";
-    const videoFile = videoInput?.files?.[0];
-    const isPublished = publishedInput?.checked ?? true;
-
-    if (!title) {
-        if (message) message.textContent = "Please enter a video title.";
-        return;
-    }
-
-    if (!videoFile) {
-        if (message) message.textContent = "Please choose a video file.";
-        return;
-    }
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-        if (message) message.textContent = "Developer session not found.";
-        return;
-    }
-
-    if (button) {
-        button.disabled = true;
-        button.textContent = "Uploading...";
-    }
-
-    const fileExtension =
-        videoFile.name.split(".").pop()?.toLowerCase() || "mp4";
-
-    const filePath =
-        `${user.id}/${crypto.randomUUID()}.${fileExtension}`;
-
-    const { error: uploadError } = await supabase.storage
-        .from("fun-vault-videos")
-        .upload(filePath, videoFile, {
-            upsert: false,
-            contentType: videoFile.type
-        });
-
-    if (uploadError) {
-        console.error("Fun Vault upload error:", uploadError);
-
-        if (message) {
-            message.textContent = "Could not upload the video.";
-        }
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Upload Fun Vault Video";
-        }
-
-        return;
-    }
-
-    const { data: publicUrlData } = supabase.storage
-        .from("fun-vault-videos")
-        .getPublicUrl(filePath);
-
-    const videoUrl = publicUrlData?.publicUrl;
-
-    if (!videoUrl) {
-        if (message) {
-            message.textContent = "Video uploaded, but its URL could not be created.";
-        }
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Upload Fun Vault Video";
-        }
-
-        return;
-    }
-
-    const { error: insertError } = await supabase
-        .from("fun_vault_videos")
-        .insert({
-            title,
-            description,
-            video_url: videoUrl,
-            thumbnail_url: "",
-            is_published: isPublished
-        });
-
-    if (insertError) {
-        console.error("Save Fun Vault video error:", insertError);
-
-        if (message) {
-            message.textContent = "Video uploaded, but its information could not be saved.";
-        }
-
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Upload Fun Vault Video";
-        }
-
-        return;
-    }
-
-    if (message) {
-        message.textContent = "Fun Vault video uploaded successfully!";
-    }
-
-    if (titleInput) titleInput.value = "";
-    if (descriptionInput) descriptionInput.value = "";
-    if (videoInput) videoInput.value = "";
-
-    if (button) {
-        button.disabled = false;
-        button.textContent = "Upload Fun Vault Video";
-    }
-
-    await loadFunVaultVideos();
+    const client=supabase,userId=developerUserId;
+    const titleInput=document.getElementById("fun-vault-title"),descriptionInput=document.getElementById("fun-vault-description");
+    const videoInput=document.getElementById("fun-vault-video-input"),publishedInput=document.getElementById("fun-vault-published");
+    const message=document.getElementById("fun-vault-save-message"),button=document.getElementById("save-fun-vault-button");
+    const title=titleInput?.value.trim(),description=descriptionInput?.value.trim()||"",videoFile=videoInput?.files?.[0];
+    const isPublished=publishedInput?.checked??true;
+    if(!title||!videoFile){if(message)message.textContent="Enter a video title and choose a video file.";return}
+    if(!userId){if(message)message.textContent="Artist access is required.";return}
+    if(button){button.disabled=true;button.textContent="Uploading..."}
+    let uploadedPath=null;
+    try{
+        const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
+        if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
+        const {data:profile,error:profileError}=await client.from("profiles").select("role").eq("user_id",userId).single();
+        if(profileError)throw profileError;if(profile?.role!=="developer")throw new Error("Artist approval is required.");
+        const ext=videoFile.name.split(".").pop()?.toLowerCase()||"mp4";
+        uploadedPath=`${userId}/${crypto.randomUUID()}.${ext}`;
+        const {error:uploadError}=await client.storage.from("fun-vault-videos").upload(uploadedPath,videoFile,{upsert:false,contentType:videoFile.type});
+        if(uploadError)throw uploadError;
+        if(client!==supabase||userId!==developerUserId)throw new Error("The active account changed. Upload cancelled.");
+        const videoUrl=client.storage.from("fun-vault-videos").getPublicUrl(uploadedPath).data?.publicUrl;
+        if(!videoUrl)throw new Error("Video uploaded, but its URL could not be created.");
+        const {error:insertError}=await client.from("fun_vault_videos").insert({title,description,video_url:videoUrl,thumbnail_url:"",is_published:isPublished});
+        if(insertError)throw insertError;
+        uploadedPath=null;
+        if(message)message.textContent="Fun Vault video uploaded successfully!";
+        if(titleInput)titleInput.value="";if(descriptionInput)descriptionInput.value="";if(videoInput)videoInput.value="";
+        await loadFunVaultVideos(client,userId);
+    }catch(error){
+        console.error("Fun Vault upload error:",error);
+        if(message&&client===supabase)message.textContent=error.message||"Could not upload the video.";
+        if(uploadedPath){const {error:cleanupError}=await client.storage.from("fun-vault-videos").remove([uploadedPath]);if(cleanupError)console.warn("Fun Vault upload cleanup error:",cleanupError);}
+    }finally{if(button){button.disabled=false;button.textContent="Upload Fun Vault Video";}}
 }
 
 async function deleteFunVaultVideo(videoId) {
-    if (!videoId) return;
-
-    const confirmed = window.confirm(
-        "Delete this Fun Vault video?"
-    );
-
-    if (!confirmed) return;
-
-    const { data: video, error: videoError } = await supabase
-        .from("fun_vault_videos")
-        .select("video_url")
-        .eq("id", videoId)
-        .single();
-
-    if (videoError) {
-        console.error("Find Fun Vault video error:", videoError);
-        return;
-    }
-
-    const videoUrl = video?.video_url || "";
-    const marker = "/storage/v1/object/public/fun-vault-videos/";
-
-    if (videoUrl.includes(marker)) {
-        const filePath = decodeURIComponent(
-            videoUrl.split(marker)[1]
-        );
-
-        const { error: storageError } = await supabase.storage
-            .from("fun-vault-videos")
-            .remove([filePath]);
-
-        if (storageError) {
-            console.error("Delete Fun Vault file error:", storageError);
-        }
-    }
-
-    const { error: deleteError } = await supabase
-        .from("fun_vault_videos")
-        .delete()
-        .eq("id", videoId);
-
-    if (deleteError) {
-        console.error("Delete Fun Vault database record error:", deleteError);
-        return;
-    }
-
-    await loadFunVaultVideos();
+    if(!videoId||!developerUserId||!confirm("Delete this Fun Vault video?"))return;
+    const client=supabase,userId=developerUserId;
+    try{
+        const {data:{user},error:authError}=await client.auth.getUser();if(authError)throw authError;
+        if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
+        const {data:video,error:videoError}=await client.from("fun_vault_videos").select("video_url").eq("id",videoId).single();
+        if(videoError)throw videoError;
+        const {error:deleteError}=await client.from("fun_vault_videos").delete().eq("id",videoId);
+        if(deleteError)throw deleteError;
+        if(client!==supabase||userId!==developerUserId)return;
+        const marker="/storage/v1/object/public/fun-vault-videos/",url=video?.video_url||"";
+        if(url.includes(marker)){const path=decodeURIComponent(url.split(marker)[1]);const {error:storageError}=await client.storage.from("fun-vault-videos").remove([path]);if(storageError)console.warn("Deleted video record but could not remove storage file:",storageError);}
+        await loadFunVaultVideos(client,userId);
+    }catch(error){console.error("Delete Fun Vault video error:",error);showMessage(error.message||"Could not delete the video.");}
 }
 
 window.loadFunVaultVideos = loadFunVaultVideos;
@@ -2227,50 +1950,27 @@ window.saveEditedLyrics = saveEditedLyrics;
 window.cancelLyricsEdit = cancelLyricsEdit;
 
 async function editSong(songId) {
-    const editor = document.getElementById("song-editor");
-    const titleElement = document.getElementById("song-editor-title");
-    const titleInput = document.getElementById("edit-song-title");
-    const artistInput = document.getElementById("edit-song-artist");
-    const audioInput = document.getElementById("edit-song-audio");
-    const coverInput = document.getElementById("edit-song-cover");
-    const videoInput = document.getElementById("edit-song-video");
-    const lyricsInput = document.getElementById("edit-song-lyrics");
-    const message = document.getElementById("song-editor-message");
-
-    if (!editor || !titleInput || !artistInput || !lyricsInput) return;
-
-    const { data: song, error } = await supabase
-        .from("song")
-        .select("id, title, artist, lyrics")
-        .eq("id", songId)
-        .single();
-
-    if (error) {
-        console.error("Load song for editing error:", error);
-        alert("Could not load the song.");
-        return;
-    }
-
-    editor.dataset.songId = song.id;
-
-    if (titleElement) {
-        titleElement.textContent = "Edit Song — " + song.title;
-    }
-
-    titleInput.value = song.title || "";
-    artistInput.value = song.artist || "Eden";
-    lyricsInput.value = song.lyrics || "";
-
-    if (audioInput) audioInput.value = "";
-    if (coverInput) coverInput.value = "";
-    if (videoInput) videoInput.value = "";
-    if (message) message.textContent = "";
-
-    editor.style.display = "block";
-    editor.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-    });
+    const client=supabase,userId=developerUserId;
+    const editor=document.getElementById("song-editor"),titleElement=document.getElementById("song-editor-title");
+    const titleInput=document.getElementById("edit-song-title"),artistInput=document.getElementById("edit-song-artist");
+    const audioInput=document.getElementById("edit-song-audio"),coverInput=document.getElementById("edit-song-cover");
+    const videoInput=document.getElementById("edit-song-video"),lyricsInput=document.getElementById("edit-song-lyrics");
+    const message=document.getElementById("song-editor-message");
+    if(!editor||!titleInput||!artistInput||!lyricsInput||!userId)return;
+    try{
+        const {data:{user},error:authError}=await client.auth.getUser();
+        if(authError)throw authError;
+        if(client!==supabase||user?.id!==userId)throw new Error("The active account changed.");
+        const {data:song,error}=await client.from("song").select("id,title,artist,lyrics").eq("id",songId).single();
+        if(error)throw error;
+        if(client!==supabase||userId!==developerUserId)return;
+        editor.dataset.songId=song.id;
+        if(titleElement)titleElement.textContent="Edit Song — "+song.title;
+        titleInput.value=song.title||"";artistInput.value=song.artist||"Eden";lyricsInput.value=song.lyrics||"";
+        if(audioInput)audioInput.value="";if(coverInput)coverInput.value="";if(videoInput)videoInput.value="";
+        if(message)message.textContent="";
+        editor.style.display="block";editor.scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(error){console.error("Load song for editing error:",error);alert(error.message||"Could not load the song.");}
 }
 
 window.editSong = editSong;
