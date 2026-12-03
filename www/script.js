@@ -25,7 +25,7 @@ async function loadSongsFromSupabase() {
         return;
     }
 
-    loadedTracks = data.map(song => ({ id: song.id, title: song.title, artist: song.artist || "Eden", duration: song.duration, audioUrl: song.audio_url, coverUrl: song.cover_url, videoUrl: song.video_url || "", lyrics: song.lyrics || "" }));
+    loadedTracks = data.map(song => ({ id: song.id, title: song.title, artist: song.artist || "Eden", duration: song.duration, audioUrl: song.audio_url, coverUrl: song.cover_url, videoUrl: song.video_url || "", lyrics: song.lyrics || "", publisherDisplayName: song.publisher_display_name || "" }));
     data.forEach(song => {
         const track = {
             id: song.id,
@@ -96,6 +96,7 @@ function renderSongList() {
             <div class="song-details">
                 <h3>${track.title}</h3>
                 <p>${track.artist} • R&B</p>
+                ${track.publisherDisplayName ? `<small class="listing-publisher-attribution">Originally published by ${escapeHTML(track.publisherDisplayName)} on Eden Music</small>` : ""}
             </div>
             <span class="song-duration">${duration}</span>
             <button class="song-play" onclick="playSong('${track.id}')">▶</button>
