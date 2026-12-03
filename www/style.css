@@ -3693,3 +3693,5 @@ body.global-search-open { overflow: hidden; }
     .account-centre-actions { width: 100%; justify-content: flex-start; flex-direction: row; }
     .account-deletion-panel { padding: 22px 18px; }
 }
+
+.listing-publisher-attribution { display: block; margin-top: 5px; color: var(--muted, #aaa2b8); font-size: .78rem; line-height: 1.4; }
