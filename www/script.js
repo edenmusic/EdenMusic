@@ -1303,25 +1303,13 @@ document.addEventListener("keydown", event => {
 
 window.toggleProfileMoreOptions = toggleProfileMoreOptions;
 
-function toggleAccountCentre(forceOpen) {
-    const section = document.getElementById("account-centre-section");
-    const button = document.getElementById("account-centre-toggle");
-    if (!section || !button) return;
-    const open = typeof forceOpen === "boolean" ? forceOpen : section.style.display === "none";
-    section.style.display = open ? "block" : "none";
-    button.setAttribute("aria-expanded", String(open));
-}
-window.toggleAccountCentre = toggleAccountCentre;
-
-async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
+remove dead account centre toggle functionasync function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const section = document.getElementById("account-centre-section");
     const list = document.getElementById("account-centre-list");
     if (!section || !list) return;
     // The Account Centre must remain available even while a new login is pending
     // or the active session is temporarily unavailable.
     section.style.display = "block";
-    const accountCentreToggle = document.getElementById("account-centre-toggle");
-    if (accountCentreToggle) accountCentreToggle.style.display = "none";
     list.replaceChildren();
     const fanLogoutButton = document.getElementById("profile-fan-logout-button");
     const artistLogoutButton = document.getElementById("profile-artist-logout-button");
@@ -1609,8 +1597,15 @@ function toggleProfileEditor(forceOpen) {
 window.toggleProfileEditor = toggleProfileEditor;
 
 async function saveAccountProfile() {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user || session.user.id !== activeOwnProfileId || activeViewedProfileId !== session.user.id) return;
+    const client = supabase;
+    const viewedProfileId = activeViewedProfileId;
+    const ownProfileId = activeOwnProfileId;
+    const { data: { session }, error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (client !== supabase || !session?.user || session.user.id !== ownProfileId ||
+        viewedProfileId !== session.user.id || viewedProfileId !== activeViewedProfileId) return;
+    const stillActive = () => client === supabase &&
+        activeOwnProfileId === session.user.id && activeViewedProfileId === session.user.id;
 
     const usernameInput = document.getElementById("profile-edit-username");
     const displayInput = document.getElementById("profile-edit-display-name");
@@ -1643,21 +1638,25 @@ async function saveAccountProfile() {
         if (file) {
             const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
             const path = session.user.id + "/avatar." + extension;
-            const { error: uploadError } = await supabase.storage.from("profiles-avatars")
+            const { error: uploadError } = await client.storage.from("profiles-avatars")
                 .upload(path, file, { upsert: true, contentType: file.type });
             if (uploadError) throw uploadError;
-            const { data } = supabase.storage.from("profiles-avatars").getPublicUrl(path);
+            if (!stillActive()) throw new Error("The active account changed. Please retry.");
+            const { data } = client.storage.from("profiles-avatars").getPublicUrl(path);
             updates.avatar_url = data.publicUrl + "?v=" + Date.now();
         }
 
-        const { error } = await supabase.from("profiles").update(updates).eq("user_id", session.user.id);
+        if (!stillActive()) throw new Error("The active account changed. Please retry.");
+        const { error } = await client.from("profiles").update(updates).eq("user_id", session.user.id);
         if (error) throw error;
+        if (!stillActive()) return;
         if (message) message.textContent = "Profile updated successfully.";
+        if (!stillActive()) return;
         await loadPublicProfile();
         toggleProfileEditor(false);
     } catch (error) {
         console.error("Profile update error:", error);
-        if (message) message.textContent = error?.code === "23505" ? "That username is already taken." : (error.message || "Could not update your profile.");
+        if (message && client === supabase) message.textContent = error?.code === "23505" ? "That username is already taken." : (error.message || "Could not update your profile.");
     } finally {
         if (button) { button.disabled = false; button.textContent = "Save Changes"; }
     }
@@ -1665,30 +1664,42 @@ async function saveAccountProfile() {
 window.saveAccountProfile = saveAccountProfile;
 
 async function toggleAccountFollow() {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) return;
-    if (!activeViewedProfileId || activeViewedProfileId === session.user.id) return;
+    const client = supabase;
+    const viewedProfileId = activeViewedProfileId;
     const button = document.getElementById("profile-follow-button");
+    if (!viewedProfileId) return;
+    if (button?.disabled) return;
     if (button) button.disabled = true;
     try {
-        const { data: existing, error: lookupError } = await supabase.from("account_follows")
-            .select("id").eq("follower_id", session.user.id).eq("following_id", activeViewedProfileId).maybeSingle();
+        const { data: { session }, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (client !== supabase || viewedProfileId !== activeViewedProfileId) return;
+        if (!session?.user || viewedProfileId === session.user.id) return;
+
+        const { data: existing, error: lookupError } = await client.from("account_follows")
+            .select("id").eq("follower_id", session.user.id).eq("following_id", viewedProfileId).maybeSingle();
         if (lookupError) throw lookupError;
+        if (client !== supabase || viewedProfileId !== activeViewedProfileId) return;
+
         if (existing) {
-            const { error } = await supabase.from("account_follows").delete().eq("id", existing.id);
+            const { error } = await client.from("account_follows").delete()
+                .eq("id", existing.id).eq("follower_id", session.user.id);
             if (error) throw error;
         } else {
-            const { error } = await supabase.from("account_follows").insert({
-                follower_id: session.user.id, following_id: activeViewedProfileId
+            const { error } = await client.from("account_follows").insert({
+                follower_id: session.user.id, following_id: viewedProfileId
             });
             if (error) throw error;
         }
-        await loadPublicProfile(activeViewedProfileId);
+        if (client !== supabase || viewedProfileId !== activeViewedProfileId) return;
+        await loadPublicProfile(viewedProfileId);
     } catch (error) {
-        console.error("Account follow error:", error);
-        if (button) button.textContent = "Try Again";
+        if (client === supabase && viewedProfileId === activeViewedProfileId) {
+            console.error("Account follow error:", error);
+            if (button) button.textContent = "Try Again";
+        }
     } finally {
-        if (button) button.disabled = false;
+        if (button && client === supabase && viewedProfileId === activeViewedProfileId) button.disabled = false;
     }
 }
 window.toggleAccountFollow = toggleAccountFollow;
