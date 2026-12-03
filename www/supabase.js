@@ -13,6 +13,7 @@ const authSubscribers = new Set();
 let lastAuthEvent = null;
 let lastAuthSession = null;
 let activeStorageKey = null;
+let pendingAccountLogin = null;
 let visibilityHandlerInstalled = false;
 
 function readJson(key, fallback) {
@@ -235,11 +236,27 @@ export async function switchSavedEdenAccount(userId) {
     return { data: { session }, error: null };
 }
 
-export function beginEdenAccountLogin() {
+export function beginEdenAccountLogin(options = {}) {
     const storageKey = "edenmusic-auth-pending-" + crypto.randomUUID();
     const client = createAccountClient(storageKey);
-    activateClient(client, storageKey);
+    pendingAccountLogin = { client, storageKey };
+    // Artist account login stays isolated until credentials are accepted.
+    // The current active account remains usable if login fails or is cancelled.
+    if (!options.deferActivation) activateClient(client, storageKey);
     return { data: { storageKey } };
+}
+
+export function getPendingEdenAccountLoginClient() {
+    return pendingAccountLogin?.client || null;
+}
+
+export function completeEdenAccountLogin(client, userId) {
+    if (!client || !userId || pendingAccountLogin?.client !== client) {
+        return { error: new Error("The pending account login is no longer active.") };
+    }
+    activateClient(client, pendingAccountLogin.storageKey, userId);
+    pendingAccountLogin = null;
+    return { error: null };
 }
 
 export function removeSavedEdenAccount(userId) {
