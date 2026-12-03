@@ -7,14 +7,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, message: "Method not allowed." }, 405);
   try {
-    const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) return respond({ success: false, message: "Sign in is required." }, 401);
-    const url = Deno.env.get("SUPABASE_URL"), anonKey = Deno.env.get("SUPABASE_ANON_KEY"), serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !anonKey || !serviceKey) return respond({ success: false, message: "Subscription service is not configured." }, 503);
-    const authClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: userData, error: authError } = await authClient.auth.getUser();
-    if (authError || !userData?.user) return respond({ success: false, message: "Your session is invalid." }, 401);
+    const authorization = req.headers.get("Authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!token) return respond({ success: false, message: "Sign in is required." }, 401);
+    const url = Deno.env.get("SUPABASE_URL"), serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !serviceKey) return respond({ success: false, message: "Subscription service is not configured." }, 503);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: authError } = await admin.auth.getUser(token);
+    if (authError || !userData?.user) return respond({ success: false, message: "Your session is invalid." }, 401);
     const userId = userData.user.id;
     const [{ data: profile, error: profileError }, { data: subscription, error: subscriptionError }] = await Promise.all([
       admin.from("profiles").select("role").eq("user_id", userId).maybeSingle(),
