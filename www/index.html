@@ -209,27 +209,7 @@
             <button type="button" class="text-btn fan-auth-link" onclick="showArtistForgotPassword()">Forgot Password?</button>
             <button id="developer-login-button" class="primary-btn fan-auth-primary" onclick="developerLogin()">Sign In</button>
             <p id="developer-login-message" class="fan-auth-message" aria-live="polite"></p>
-            <button type="button" class="text-btn fan-auth-secondary" onclick="showArtistRegister()">Need an account? Request artist registration</button>
-        </div>
-
-        <div id="artist-register-panel" class="artist-auth-panel" style="display:none;">
-            <h3>REQUEST AN ARTIST ACCOUNT</h3>
-            <p class="fan-auth-description">Artist registration requires approval before dashboard access is granted.</p>
-            <div class="fan-form-field">
-                <label for="artist-register-name">Artist Display Name</label>
-                <input id="artist-register-name" type="text" placeholder="Artist name" autocomplete="name">
-            </div>
-            <div class="fan-form-field">
-                <label for="artist-register-email">Email Address</label>
-                <input id="artist-register-email" type="email" placeholder="you@example.com" autocomplete="email">
-            </div>
-            <div class="fan-form-field">
-                <label for="artist-register-password">Password</label>
-                <input id="artist-register-password" type="password" placeholder="Create a password" autocomplete="new-password">
-            </div>
-            <button type="button" id="artist-register-button" class="primary-btn fan-auth-primary" onclick="registerArtistAccount()">Submit Request</button>
-            <p id="artist-register-message" class="fan-auth-message" aria-live="polite"></p>
-            <button type="button" class="text-btn fan-auth-secondary" onclick="showArtistLogin()">Already have an account? Sign in</button>
+            <button type="button" class="text-btn fan-auth-secondary" onclick="openFanAccountScreen(); showFanRegister();">New here? Create a free Fan account</button>
         </div>
 
         <div id="artist-forgot-panel" class="artist-auth-panel" style="display:none;">
@@ -801,8 +781,8 @@
 
     <div class="profile-header-card">
         <span class="eyebrow">EDEN MUSIC</span>
-        <h2>Fan Account</h2>
-        <p>Create an account or sign in to access the Fan Vault.</p>
+        <h2>Your Account</h2>
+        <p>Manage your Eden Music account and Artist membership.</p>
     </div>
 
     
@@ -900,6 +880,14 @@
 
 
 
+        <div id="artist-subscription-section" class="profile-section artist-subscription-section" style="display:none;">
+            <span class="eyebrow">ARTIST MEMBERSHIP</span>
+            <h3 id="artist-subscription-title">Become an Artist</h3>
+            <p id="artist-subscription-description">Choose an Artist subscription to unlock publishing and Artist tools.</p>
+            <div id="artist-subscription-plan-list" class="artist-subscription-plan-list"></div>
+            <p id="artist-subscription-message" class="fan-auth-message" aria-live="polite"></p>
+        </div>
+
         <p id="fan-account-message"></p>
     </div>
 
@@ -939,7 +927,7 @@
                     <div id="account-centre-list" class="account-centre-list"></div>
                     <div class="account-centre-add-actions">
                         <button type="button" class="secondary-btn" onclick="addAnotherAccount('fan')">+ Add Fan Account</button>
-                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('developer')">+ Add Artist Account</button>
+                        <button type="button" class="secondary-btn" onclick="addAnotherAccount('artist')">+ Add Artist Account</button>
                     </div>
                     <p id="account-centre-message" aria-live="polite"></p>
                 </div>
