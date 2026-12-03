@@ -535,7 +535,11 @@ async function loadDeveloperReleases(client = supabase, userId = developerUserId
     if (!list || !client || !userId) return;
     list.innerHTML = '<p class="dashboard-empty">Loading releases...</p>';
     try {
-        const { data, error } = await client.from("song").select("*").order("title");
+        const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
+        if (profileError) throw profileError;
+        let query = client.from("song").select("*").order("title");
+        if (profile.role === "artist") query = query.eq("owner_id", userId);
+        const { data, error } = await query;
         if (client !== supabase || userId !== developerUserId) return;
         if (error) throw error;
         if (!data?.length) { list.innerHTML = '<p class="dashboard-empty">No songs published yet.</p>'; return; }
@@ -553,10 +557,11 @@ async function loadDeveloperReleases(client = supabase, userId = developerUserId
             </div>`).join("");
     } catch (error) {
         if (client !== supabase || userId !== developerUserId) return;
-        console.error("Developer releases error:", error);
+        console.error("Artist releases error:", error);
         list.innerHTML = '<p class="dashboard-empty">Could not load releases.</p>';
     }
 }
+
 async function saveSongToSupabase() {
     const client = supabase, userId = developerUserId;
     const titleInput = document.getElementById("song-title-input");
@@ -913,8 +918,12 @@ async function loadFunVaultVideos(client = supabase, userId = developerUserId) {
     const list = document.getElementById("fun-vault-list");
     if (!list || !client || !userId) return;
     try {
-        const { data: videos, error } = await client.from("fun_vault_videos")
-            .select("id, title, description, video_url, thumbnail_url, created_at, is_published");
+        const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
+        if (profileError) throw profileError;
+        let query = client.from("fun_vault_videos")
+            .select("id, title, description, video_url, thumbnail_url, created_at, is_published, owner_id");
+        if (profile.role === "artist") query = query.eq("owner_id", userId);
+        const { data: videos, error } = await query;
         if (client !== supabase || userId !== developerUserId) return;
         if (error) throw error;
         if (!videos?.length) { list.innerHTML = '<p class="dashboard-empty">No Fun Vault videos yet.</p>'; return; }
@@ -2109,6 +2118,7 @@ async function editSong(songId) {
 window.editSong = editSong;
 
 async function saveEditedSong() {
+    const client = supabase, userId = developerUserId;
     const editor = document.getElementById("song-editor");
     const titleInput = document.getElementById("edit-song-title");
     const artistInput = document.getElementById("edit-song-artist");
@@ -2118,213 +2128,67 @@ async function saveEditedSong() {
     const lyricsInput = document.getElementById("edit-song-lyrics");
     const message = document.getElementById("song-editor-message");
     const button = document.getElementById("save-song-edit-button");
-
-    if (!editor || !titleInput || !artistInput || !lyricsInput) return;
-
-    const songId = editor.dataset.songId;
-    const title = titleInput.value.trim();
-    const artist = artistInput.value.trim() || "Eden";
-    const lyrics = lyricsInput.value;
-
-    const audioFile = audioInput?.files[0];
-    const coverFile = coverInput?.files[0];
-    const videoFile = videoInput?.files[0];
-
-    if (!songId) {
-        if (message) message.textContent = "No song selected.";
-        return;
-    }
-
-    if (!title) {
-        if (message) message.textContent = "Song title is required.";
-        return;
-    }
-
+    if (!editor || !titleInput || !artistInput || !lyricsInput || !userId) return;
+    const songId = editor.dataset.songId, title = titleInput.value.trim();
+    const artist = artistInput.value.trim() || "Eden", lyrics = lyricsInput.value;
+    const audioFile = audioInput?.files[0], coverFile = coverInput?.files[0], videoFile = videoInput?.files[0];
+    if (!songId || !title) { if (message) message.textContent = "Song title is required."; return; }
+    if (button) { button.disabled = true; button.textContent = "Saving..."; }
+    const uploadedPaths = [];
     try {
-        if (button) {
-            button.disabled = true;
-            button.textContent = "Saving...";
-        }
-
-        if (message) {
-            message.textContent = "Saving song changes...";
-        }
-
-        const updateData = {
-            title: title,
-            artist: artist,
-            lyrics: lyrics
+        const { data: userData, error: authError } = await client.auth.getUser();
+        if (authError) throw authError;
+        if (userData?.user?.id !== userId) throw new Error("The active account changed. Please retry.");
+        const access = await getArtistAccessState(client);
+        if (!access.has_artist_access) throw new Error("An active Artist subscription is required.");
+        const updateData = { title, artist, lyrics };
+        const safeTitle = title.replace(/[^a-zA-Z0-9-_]/g, "_").replace(/_+/g, "_");
+        const timestamp = Date.now();
+        const uploadAsset = async (file, suffix, field) => {
+            if (!file) return;
+            const extension = file.name.includes(".") ? file.name.substring(file.name.lastIndexOf(".")) : "";
+            const path = userId + "/" + timestamp + "_" + safeTitle + suffix + extension;
+            const { error } = await client.storage.from("songs").upload(path, file, { cacheControl: "3600", upsert: false });
+            if (error) throw error;
+            uploadedPaths.push(path);
+            const { data } = client.storage.from("songs").getPublicUrl(path);
+            if (!data?.publicUrl) throw new Error("Could not create a public URL for an uploaded song file.");
+            updateData[field] = data.publicUrl;
         };
-
+        await uploadAsset(audioFile, "_audio", "audio_url");
+        await uploadAsset(coverFile, "_cover", "cover_url");
+        await uploadAsset(videoFile, "_video", "video_url");
         if (audioFile) {
-            const safeTitle = title
-                .replace(/[^a-zA-Z0-9-_]/g, "_")
-                .replace(/_+/g, "_");
-
-            const timestamp = Date.now();
-
-            const audioExtension =
-                audioFile.name.substring(audioFile.name.lastIndexOf("."));
-
-            const audioPath =
-                `${timestamp}_${safeTitle}_audio${audioExtension}`;
-
-            const { error: audioUploadError } = await supabase
-                .storage
-                .from("song")
-                .upload(audioPath, audioFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (audioUploadError) {
-                throw audioUploadError;
-            }
-
-        let videoUrl = "";
-
-        if (videoFile) {
-            const videoExtension = videoFile.name.substring(videoFile.name.lastIndexOf("."));
-            const videoPath = `${timestamp}_${safeTitle}_video${videoExtension}`;
-
-            const { error: videoUploadError } = await supabase
-                .storage
-                .from("song")
-                .upload(videoPath, videoFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (videoUploadError) {
-                throw videoUploadError;
-            }
-
-            const { data: videoPublicData } = supabase
-                .storage
-            .from("songs")
-            .getPublicUrl(videoPath);
-
-            videoUrl = videoPublicData.publicUrl;
-        }
-
-            const { data: audioPublicData } = supabase
-                .storage
-            .from("songs")
-            .getPublicUrl(audioPath);
-
-            updateData.audio_url = audioPublicData.publicUrl;
-
             const audio = new Audio();
-            audio.src = audioPublicData.publicUrl;
-
+            audio.src = updateData.audio_url;
             updateData.duration = await new Promise(resolve => {
-                audio.addEventListener("loadedmetadata", () => {
-                    resolve(Math.round(audio.duration));
-                });
-
-                audio.addEventListener("error", () => {
-                    resolve(0);
-                });
+                const finish = value => { audio.removeEventListener("loadedmetadata", onLoaded); audio.removeEventListener("error", onError); resolve(value); };
+                const onLoaded = () => finish(Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0);
+                const onError = () => finish(0);
+                audio.addEventListener("loadedmetadata", onLoaded, { once: true });
+                audio.addEventListener("error", onError, { once: true });
+                audio.load();
             });
         }
-
-        if (coverFile) {
-            const safeTitle = title
-                .replace(/[^a-zA-Z0-9-_]/g, "_")
-                .replace(/_+/g, "_");
-
-            const timestamp = Date.now();
-
-            const coverExtension =
-                coverFile.name.substring(coverFile.name.lastIndexOf("."));
-
-            const coverPath =
-                `${timestamp}_${safeTitle}_cover${coverExtension}`;
-
-            const { error: coverUploadError } = await supabase
-                .storage
-                .from("song")
-                .upload(coverPath, coverFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (coverUploadError) {
-                throw coverUploadError;
-            }
-
-            const { data: coverPublicData } = supabase
-                .storage
-            .from("songs")
-            .getPublicUrl(coverPath);
-
-            updateData.cover_url = coverPublicData.publicUrl;
-        }
-
-        if (videoFile) {
-            const safeTitle = title
-                .replace(/[^a-zA-Z0-9-_]/g, "_")
-                .replace(/_+/g, "_");
-
-            const timestamp = Date.now();
-
-            const videoExtension =
-                videoFile.name.substring(videoFile.name.lastIndexOf("."));
-
-            const videoPath =
-                `${timestamp}_${safeTitle}_video${videoExtension}`;
-
-            const { error: videoUploadError } = await supabase
-                .storage
-                .from("song")
-                .upload(videoPath, videoFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-            if (videoUploadError) {
-                throw videoUploadError;
-            }
-
-            const { data: videoPublicData } = supabase
-                .storage
-            .from("songs")
-            .getPublicUrl(videoPath);
-
-            updateData.video_url = videoPublicData.publicUrl;
-        }
-
-        const { error: updateError } = await supabase
-            .from("song")
-            .update(updateData)
-            .eq("id", songId);
-
-        if (updateError) {
-            throw updateError;
-        }
-
-        if (message) {
-            message.textContent = "Song changes saved successfully!";
-        }
-
+        if (client !== supabase || userId !== developerUserId) throw new Error("The active account changed. Please retry.");
+        const { error: updateError } = await client.from("song").update(updateData).eq("id", songId);
+        if (updateError) throw updateError;
+        uploadedPaths.length = 0;
+        if (message) message.textContent = "Song changes saved successfully!";
         if (audioInput) audioInput.value = "";
         if (coverInput) coverInput.value = "";
-    if (videoInput) videoInput.value = "";
-
-        await loadDeveloperReleases();
+        if (videoInput) videoInput.value = "";
+        await loadDeveloperReleases(client, userId);
         await loadSongsFromSupabase();
-
     } catch (error) {
         console.error("Save edited song error:", error);
-
-        if (message) {
-            message.textContent = "Could not save the song changes.";
+        if (uploadedPaths.length) {
+            const { error: cleanupError } = await client.storage.from("songs").remove(uploadedPaths);
+            if (cleanupError) console.warn("Song upload cleanup error:", cleanupError);
         }
+        if (message && client === supabase) message.textContent = error.message || "Could not save the song changes.";
     } finally {
-        if (button) {
-            button.disabled = false;
-            button.textContent = "Save Song Changes";
-        }
+        if (button) { button.disabled = false; button.textContent = "Save Song Changes"; }
     }
 }
 
@@ -3870,43 +3734,35 @@ window.startMerchPreorder = startMerchPreorder;
 
 async function loadDeveloperMerchandise() {
     const container = document.getElementById("developer-merch-list");
-    if (!container) return;
-
-    const { data: merch, error } = await supabase
-        .from("merchandise")
-        .select("id, name, description, price, currency, image_url, stock, is_preorder, is_available")
-
+    const userId = developerUserId, client = supabase;
+    if (!container || !userId) return;
+    const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
+    if (profileError) { container.textContent = "Could not load merchandise."; return; }
+    let query = client.from("merchandise")
+        .select("id, name, description, price, currency, image_url, stock, is_preorder, is_available, owner_id");
+    if (profile.role === "artist") query = query.eq("owner_id", userId);
+    const { data: merch, error } = await query;
+    if (client !== supabase || userId !== developerUserId) return;
     if (error) {
         console.error("Load dashboard merchandise error:", error);
-        container.innerHTML = `<p class="dashboard-empty">Could not load merchandise.</p>`;
+        container.innerHTML = '<p class="dashboard-empty">Could not load merchandise.</p>';
         return;
     }
-
     if (!merch?.length) {
-        container.innerHTML = `<p class="dashboard-empty">No merchandise created yet.</p>`;
+        container.innerHTML = '<p class="dashboard-empty">No merchandise created yet.</p>';
         return;
     }
-
     container.innerHTML = merch.map(item => `
         <article class="developer-release-card">
-            <div>
-                <span class="eyebrow">${item.is_available ? "AVAILABLE" : "HIDDEN"}</span>
-                <h4>${item.name}</h4>
-                <p>${item.description || ""}</p>
-                <small>${item.currency} ${Number(item.price).toLocaleString()} • Stock: ${item.stock ?? 0}</small>
+            <div><span class="eyebrow">${item.is_available ? "AVAILABLE" : "HIDDEN"}</span>
+                <h4>${escapeHtml(item.name)}</h4><p>${escapeHtml(item.description || "")}</p>
+                <small>${escapeHtml(item.currency)} ${Number(item.price).toLocaleString()} • Stock: ${item.stock ?? 0}</small>
             </div>
-
             <div class="live-control-actions">
-                <button type="button" class="secondary-btn" onclick="editMerchandise('${item.id}')">
-                    ✏️ Edit
-                </button>
-
-                <button type="button" class="secondary-btn" onclick="deleteMerchandise('${item.id}')">
-                    🗑️ Delete
-                </button>
+                <button type="button" class="secondary-btn" onclick="editMerchandise('${item.id}')">✏️ Edit</button>
+                <button type="button" class="secondary-btn" onclick="deleteMerchandise('${item.id}')">🗑️ Delete</button>
             </div>
-        </article>
-    `).join("");
+        </article>`).join("");
 }
 
 async function createMerchandise() {
@@ -3926,7 +3782,7 @@ async function createMerchandise() {
     }
 
     const safeName = imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-    const imagePath = "merchandise/" + Date.now() + "_" + safeName;
+    const imagePath = developerUserId + "/merchandise/" + Date.now() + "_" + safeName;
 
     const { error: imageUploadError } = await supabase
         .storage
@@ -7837,7 +7693,7 @@ async function createFanVaultEvent() {
             imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
 
         const imagePath =
-            "events/" + Date.now() + "_" + safeName;
+            developerUserId + "/events/" + Date.now() + "_" + safeName;
 
         const { error: imageUploadError } = await supabase
             .storage
@@ -8140,488 +7996,41 @@ window.closeDeveloperDashboardSection = closeDeveloperDashboardSection;
 
 
 async function loadFanVaultDashboardEvents() {
-    const container =
-        document.getElementById("fan-vault-dashboard-events");
-
-    if (!container) return;
-
-    const { data, error } =
-        await supabase
-            .from("upcoming_events")
-            .select(
-            "id, title, description, event_date, broadcast_live, image_url, price, currency, is_preorder, is_available, stock"
-        )
-        .gte("event_date", new Date().toISOString())
-        .order("event_date", { ascending: true });
-
-    if (error) {
-        console.error(
-            "EDEN DASHBOARD UPCOMING EVENTS ERROR:",
-            error
-        );
-
-        container.innerHTML =
-            '<p class="dashboard-empty">Unable to load upcoming events.</p>';
-
-        return;
-    }
-
-    if (!data || data.length === 0) {
-        container.innerHTML =
-            '<p class="dashboard-empty">No upcoming events yet.</p>';
-
-        return;
-    }
-
-    container.innerHTML =
-        data.map(event => {
-            const date =
-                new Date(event.event_date);
-
-            const price =
-                Number(event.price || 0);
-
-            const currency =
-                event.currency || "KES";
-
-            const purchaseStatus =
-                event.is_available === false
-                    ? "NOT AVAILABLE"
-                    : event.is_preorder
-                        ? "PRE-ORDER"
-                        : "AVAILABLE";
-
-            const imageHtml =
-                event.image_url
-                    ? `
-                        <img
-                            src="${event.image_url}"
-                            alt="${event.title || "Event"}"
-                            style="width:90px;height:90px;object-fit:cover;border-radius:12px;"
-                        >
-                    `
-                    : "";
-
-            return `
-                <div class="dashboard-list-item">
-
-                    ${imageHtml}
-
-                    <div>
-                        <strong>
-                            ${event.title || "Untitled Event"}
-                        </strong>
-
-                        <p>
-                            ${event.description || "No description."}
-                        </p>
-
-                        <small>
-                            ${date.toLocaleString()}
-                        </small>
-
-                        <small>
-                            ${event.broadcast_live
-                                ? "🔴 LIVE BROADCAST"
-                                : "📅 SCHEDULED"}
-                        </small>
-
-                        <small>
-                            💰 ${currency} ${price.toFixed(2)}
-                        </small>
-
-                        <small>
-                            📦 Stock: ${event.stock ?? 0}
-                        </small>
-
-                        <small>
-                            🛒 ${purchaseStatus}
-                        </small>
-                    </div>
-
-                    <button
-                        type="button"
-                        class="secondary-btn edit-upcoming-event-btn"
-                        data-event-id="${event.id}"
-                    >
-                        ✏️ Edit
-                    </button>
-
-                    <button
-                        type="button"
-                        class="secondary-btn delete-upcoming-event-btn"
-                        data-event-id="${event.id}"
-                    >
-                        🗑️ Delete
-                    </button>
-
+    const container = document.getElementById("fan-vault-dashboard-events");
+    const userId = developerUserId, client = supabase;
+    if (!container || !userId) return;
+    try {
+        const { data: profile, error: profileError } = await client.from("profiles").select("role").eq("user_id", userId).single();
+        if (profileError) throw profileError;
+        let query = client.from("upcoming_events")
+            .select("id, title, description, event_date, broadcast_live, image_url, price, currency, is_preorder, is_available, stock, owner_id")
+            .gte("event_date", new Date().toISOString()).order("event_date", { ascending: true });
+        if (profile.role === "artist") query = query.eq("owner_id", userId);
+        const { data, error } = await query;
+        if (client !== supabase || userId !== developerUserId) return;
+        if (error) throw error;
+        if (!data?.length) { container.innerHTML = '<p class="dashboard-empty">No upcoming events yet.</p>'; return; }
+        container.innerHTML = data.map(event => {
+            const date = new Date(event.event_date);
+            const purchaseStatus = event.is_available === false ? "NOT AVAILABLE" : event.is_preorder ? "PRE-ORDER" : "AVAILABLE";
+            const imageHtml = event.image_url ? '<img src="' + escapeHtmlAttribute(event.image_url) + '" alt="' + escapeHtmlAttribute(event.title || "Event") + '" style="width:90px;height:90px;object-fit:cover;border-radius:12px;">' : "";
+            return `<div class="dashboard-list-item">${imageHtml}<div>
+                <strong>${escapeHtml(event.title || "Untitled Event")}</strong>
+                <p>${escapeHtml(event.description || "No description.")}</p>
+                <small>${date.toLocaleString()} · ${event.broadcast_live ? "🔴 LIVE BROADCAST" : "📅 SCHEDULED"}</small>
+                <small>${purchaseStatus} · ${escapeHtml(event.currency || "KES")} ${Number(event.price || 0).toLocaleString()}</small>
+                <div class="live-control-actions">
+                    <button type="button" class="secondary-btn" onclick="editUpcomingEvent('${event.id}')">Edit</button>
+                    <button type="button" class="secondary-btn" onclick="deleteUpcomingEvent('${event.id}')">Delete</button>
                 </div>
-            `;
+            </div></div>`;
         }).join("");
-}
-let editingUpcomingEventId = null;
-
-async function editUpcomingEvent(eventId) {
-    if (!eventId) return;
-
-    editingUpcomingEventId = eventId;
-
-    const eventButton = document.querySelector(
-        '#fan-vault-event-controls button[onclick="createFanVaultEvent()"]'
-    );
-
-    if (eventButton) {
-        eventButton.textContent = "📅 Save Event Changes";
-    }
-
-    const cancelButton = document.getElementById("cancel-upcoming-event-edit");
-    if (cancelButton) cancelButton.style.display = "inline-block";
-
-    const { data: event, error } = await supabase
-        .from("upcoming_events")
-        .select("id, title, description, event_date, broadcast_live, image_url, price, currency, is_preorder, is_available, stock")
-        .eq("id", eventId)
-        .single();
-
-    if (error || !event) {
-        console.error("EDEN EDIT UPCOMING EVENT ERROR:", error);
-        return;
-    }
-
-    const titleInput =
-        document.getElementById("upcoming-event-title");
-
-    const descriptionInput =
-        document.getElementById("upcoming-event-description");
-
-    const dateInput =
-        document.getElementById("upcoming-event-date");
-
-    const broadcastInput =
-        document.getElementById("upcoming-event-broadcast-live");
-
-    const priceInput =
-        document.getElementById("upcoming-event-price");
-
-    const currencyInput =
-        document.getElementById("upcoming-event-currency");
-
-    const preorderInput =
-        document.getElementById("upcoming-event-is-preorder");
-
-    const availableInput =
-        document.getElementById("upcoming-event-is-available");
-
-    const stockInput =
-        document.getElementById("upcoming-event-stock");
-
-    const imageInput =
-        document.getElementById("upcoming-event-image");
-
-    if (titleInput) {
-        titleInput.value = event.title || "";
-    }
-
-    if (descriptionInput) {
-        descriptionInput.value = event.description || "";
-    }
-
-    if (dateInput && event.event_date) {
-        const date = new Date(event.event_date);
-        const offset = date.getTimezoneOffset();
-        const localDate =
-            new Date(date.getTime() - offset * 60000);
-
-        dateInput.value =
-            localDate.toISOString().slice(0, 16);
-    }
-
-    if (broadcastInput) {
-        broadcastInput.checked =
-            !!event.broadcast_live;
-    }
-
-    if (priceInput) {
-        priceInput.value =
-            event.price ?? 0;
-    }
-
-    if (currencyInput) {
-        currencyInput.value =
-            event.currency || "KES";
-    }
-
-    if (preorderInput) {
-        preorderInput.checked =
-            !!event.is_preorder;
-    }
-
-    if (availableInput) {
-        availableInput.checked =
-            event.is_available !== false;
-    }
-
-    if (stockInput) {
-        stockInput.value =
-            event.stock ?? 0;
-    }
-
-    if (imageInput) {
-        imageInput.value = "";
-    }
-
-    const controls =
-        document.getElementById("fan-vault-event-controls");
-
-    if (controls) {
-        controls.scrollIntoView({
-            behavior: "smooth",
-            block: "center"
-        });
+    } catch (error) {
+        if (client !== supabase || userId !== developerUserId) return;
+        console.error("EDEN DASHBOARD UPCOMING EVENTS ERROR:", error);
+        container.innerHTML = '<p class="dashboard-empty">Unable to load upcoming events.</p>';
     }
 }
-window.editUpcomingEvent = editUpcomingEvent;
-async function updateUpcomingEvent(eventId) {
-    if (!eventId) return;
-
-    const title =
-        document.getElementById("upcoming-event-title")?.value.trim();
-
-    const description =
-        document.getElementById("upcoming-event-description")?.value.trim();
-
-    const scheduledAt =
-        document.getElementById("upcoming-event-date")?.value;
-
-    const broadcastLive =
-        document.getElementById("upcoming-event-broadcast-live")?.checked || false;
-
-    const imageFile =
-        document.getElementById("upcoming-event-image")?.files?.[0];
-
-    const price =
-        Number(document.getElementById("upcoming-event-price")?.value || 0);
-
-    const currency =
-        document.getElementById("upcoming-event-currency")?.value.trim() || "KES";
-
-    const isPreorder =
-        document.getElementById("upcoming-event-is-preorder")?.checked || false;
-
-    const isAvailable =
-        document.getElementById("upcoming-event-is-available")?.checked ?? true;
-
-    const stock =
-        Number(document.getElementById("upcoming-event-stock")?.value || 0);
-
-    const message =
-        document.getElementById("fan-vault-event-save-message");
-
-    if (!title || !scheduledAt) {
-        if (message) {
-            message.textContent =
-                "Please enter a title and date/time.";
-        }
-        return;
-    }
-
-    if (Number.isNaN(price) || price < 0) {
-        if (message) {
-            message.textContent =
-                "Please enter a valid event price.";
-        }
-        return;
-    }
-
-    if (Number.isNaN(stock) || stock < 0) {
-        if (message) {
-            message.textContent =
-                "Please enter a valid stock amount.";
-        }
-        return;
-    }
-
-    let imageUrl = null;
-
-    if (imageFile) {
-        const safeName =
-            imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-
-        const imagePath =
-            "events/" + Date.now() + "_" + safeName;
-
-        const { error: imageUploadError } =
-            await supabase
-                .storage
-                .from("songs")
-                .upload(imagePath, imageFile, {
-                    cacheControl: "3600",
-                    upsert: false
-                });
-
-        if (imageUploadError) {
-            console.error(
-                "EDEN EVENT IMAGE UPDATE ERROR:",
-                imageUploadError
-            );
-
-            if (message) {
-                message.textContent =
-                    "Could not upload event image.";
-            }
-
-            return;
-        }
-
-        const { data: imagePublicData } =
-            supabase.storage
-            .from("songs")
-            .getPublicUrl(imagePath);
-
-        imageUrl =
-            imagePublicData?.publicUrl || null;
-    }
-
-    const updateData = {
-        title,
-        description: description || null,
-        event_date: new Date(scheduledAt).toISOString(),
-        broadcast_live: broadcastLive,
-        price,
-        currency,
-        is_preorder: isPreorder,
-        is_available: isAvailable,
-        stock
-    };
-
-    if (imageUrl) {
-        updateData.image_url = imageUrl;
-    }
-
-    const { error } =
-        await supabase
-            .from("upcoming_events")
-            .update(updateData)
-            .eq("id", eventId);
-
-    if (error) {
-        console.error(
-            "EDEN UPDATE UPCOMING EVENT ERROR:",
-            error
-        );
-
-        if (message) {
-            message.textContent =
-                "Could not update event.";
-        }
-
-        return;
-    }
-
-    if (message) {
-        message.textContent =
-            "Event updated successfully.";
-    }
-
-    editingUpcomingEventId = null;
-
-    const eventButton =
-        document.querySelector(
-            '#fan-vault-event-controls button[onclick="createFanVaultEvent()"]'
-        );
-
-    if (eventButton) {
-        eventButton.textContent =
-            "📅 Save Event";
-    }
-
-const cancelButton = document.getElementById("cancel-upcoming-event-edit");
-if (cancelButton) cancelButton.style.display = "none";
-
-    document.getElementById("upcoming-event-image").value = "";
-
-    await loadFanVaultDashboardEvents();
-    await loadFanVaultUpcomingEvents();    await loadFanVaultUpcomingEvents();
-    await loadHomeUpcomingShows();
-}
-window.updateUpcomingEvent = updateUpcomingEvent;
-
-function cancelUpcomingEventEdit() {
-    editingUpcomingEventId = null;
-
-    const eventButton = document.querySelector('#fan-vault-event-controls button[onclick="createFanVaultEvent()"]');
-    if (eventButton) eventButton.textContent = "📅 Save Event";
-
-    document.getElementById("upcoming-event-title").value = "";
-    document.getElementById("upcoming-event-description").value = "";
-    document.getElementById("upcoming-event-date").value = "";
-    document.getElementById("upcoming-event-broadcast-live").checked = false;
-    document.getElementById("upcoming-event-image").value = "";
-    document.getElementById("upcoming-event-price").value = "";
-    document.getElementById("upcoming-event-currency").value = "KES";
-    document.getElementById("upcoming-event-is-preorder").checked = false;
-    document.getElementById("upcoming-event-is-available").checked = true;
-    document.getElementById("upcoming-event-stock").value = "0";
-
-    const cancelButton = document.getElementById("cancel-upcoming-event-edit");
-    if (cancelButton) cancelButton.style.display = "none";
-}
-
-window.cancelUpcomingEventEdit = cancelUpcomingEventEdit;
-
-async function deleteUpcomingEvent(eventId) {
-    if (!eventId) return;
-
-    const { error } = await supabase
-        .from("upcoming_events")
-        .delete()
-        .eq("id", eventId);
-
-    if (error) {
-        console.error("EDEN DELETE UPCOMING EVENT ERROR:", error);
-
-        const message = document.getElementById("fan-vault-event-save-message");
-        if (message) message.textContent = "Could not delete event.";
-
-        return;
-    }
-
-    const message = document.getElementById("fan-vault-event-save-message");
-    if (message) message.textContent = "Event deleted.";
-
-    if (editingUpcomingEventId === eventId) {
-        cancelUpcomingEventEdit();
-    }
-
-    await loadFanVaultDashboardEvents();
-    await loadFanVaultUpcomingEvents();
-    await loadHomeUpcomingShows();
-}
-
-window.deleteUpcomingEvent = deleteUpcomingEvent;
-
-
-
-document.addEventListener("click", event => {
-    const deleteButton = event.target.closest(".delete-upcoming-event-btn");
-
-    if (deleteButton) {
-        deleteUpcomingEvent(deleteButton.dataset.eventId);
-        return;
-    }
-
-    const button = event.target.closest(".edit-upcoming-event-btn");
-
-    if (!button) return;
-
-    const eventId = button.dataset.eventId;
-
-    if (eventId) {
-        editUpcomingEvent(eventId);
-    }
-});
-
-
 
 window.loadFanVaultDashboardEvents = loadFanVaultDashboardEvents;
 
