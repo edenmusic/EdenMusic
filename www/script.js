@@ -514,8 +514,6 @@ async function developerLogin() {
 }
 window.developerLogin = developerLogin;
 
-window.developerLogin = developerLogin;
-
 async function loadDeveloperReleases(client = supabase, userId = developerUserId) {
     const list = document.getElementById("developer-release-list");
     if (!list || !client || !userId) return;
