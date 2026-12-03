@@ -19,22 +19,19 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return respond({ success: false, message: "Method not allowed." }, 405);
 
   try {
-    const authorization = req.headers.get("Authorization");
-    if (!authorization?.startsWith("Bearer ")) return respond({ success: false, message: "Sign in is required." }, 401);
+    const authorization = req.headers.get("Authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!token) return respond({ success: false, message: "Sign in is required." }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const paystackKey = Deno.env.get("PAYSTACK_SECRET_KEY");
-    if (!url || !anonKey || !serviceKey || !paystackKey) {
+    if (!url || !serviceKey || !paystackKey) {
       return respond({ success: false, message: "Subscription payments are not configured on the server." }, 503);
     }
 
-    const authClient = createClient(url, anonKey, {
-      global: { headers: { Authorization: authorization } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: userData, error: authError } = await authClient.auth.getUser();
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: userData, error: authError } = await admin.auth.getUser(token);
     const user = userData?.user;
     if (authError || !user) return respond({ success: false, message: "Your session is invalid. Please sign in again." }, 401);
 
