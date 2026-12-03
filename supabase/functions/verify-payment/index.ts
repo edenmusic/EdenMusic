@@ -62,13 +62,12 @@ Deno.serve(async (req) => {
     if (!order || order.payment_reference !== reference) return respond({ success: false, message: "This payment does not belong to the signed-in account." }, 404);
     if (order.payment_status === "paid") return respond({ success: true, already_processed: true, data: { status: "success", reference }, order_type: orderType });
     if (order.payment_status !== "pending") return respond({ success: false, message: "This order is not awaiting payment." }, 409);
-    if (!item || item.is_available === false) return respond({ success: false, message: "This item is no longer available." }, 409);
-    const quantity = Number(order.quantity);
-    const expectedTotal = Number(item.price) * quantity;
-    if (!Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(expectedTotal) || expectedTotal <= 0
-      || Math.round(Number(order.total_amount) * 100) !== Math.round(expectedTotal * 100)
-      || String(order.currency).toUpperCase() !== String(item.currency || "KES").toUpperCase()) {
-      return respond({ success: false, message: "Order total does not match the current item price." }, 409);
+    // The order total was checked against the live item price before checkout was initialized.
+    // Verify against that immutable order snapshot so later catalogue price changes do not
+    // invalidate a payment that the customer has already completed.
+    const expectedTotal = Number(order.total_amount);
+    if (!Number.isFinite(expectedTotal) || expectedTotal <= 0 || !/^[A-Z]{3}$/i.test(String(order.currency || ""))) {
+      return respond({ success: false, message: "The stored order total is invalid." }, 409);
     }
 
     const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
