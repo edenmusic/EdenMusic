@@ -3199,6 +3199,10 @@ async function loadFanAccount() {
 
     if (welcomeCard) welcomeCard.style.display = "none";
 
+    // Keep fan logins in the same multi-account centre as artist logins.
+    await window.saveEdenAccount?.(session.user, profile);
+    await renderEdenAccountCentre(session.user.id, profile.role);
+
     const registerPanel = document.getElementById("fan-register-panel");
     const loginPanel = document.getElementById("fan-login-panel");
     const accountPanel = document.getElementById("fan-account-panel");
