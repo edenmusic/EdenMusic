@@ -3593,3 +3593,32 @@ body.global-search-open { overflow: hidden; }
     .artist-subscription-plan { align-items: stretch; flex-direction: column; }
     .artist-subscription-plan .primary-btn { width: 100%; }
 }
+
+
+/* Full-screen Artist Subscription flow */
+.artist-subscription-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow-y: auto;
+    padding: max(22px, env(safe-area-inset-top)) 18px max(32px, env(safe-area-inset-bottom));
+    background: var(--bg, #08060b);
+}
+.artist-subscription-screen-inner {
+    width: min(100%, 680px);
+    margin: 0 auto;
+}
+.artist-subscription-back { margin-bottom: 28px; }
+.artist-subscription-screen h2 { margin: 10px 0; font-size: clamp(25px, 6vw, 34px); }
+.artist-subscription-intro { color: var(--muted); line-height: 1.6; margin-bottom: 22px; }
+.artist-subscription-procedure {
+    padding: 18px;
+    margin: 18px 0 22px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 16px;
+    background: rgba(255,255,255,.035);
+}
+.artist-subscription-procedure h3 { margin-bottom: 12px; }
+.artist-subscription-procedure ol { padding-left: 21px; color: #d8d2e4; line-height: 1.65; }
+.artist-subscription-procedure li + li { margin-top: 7px; }
+.artist-subscription-screen .artist-subscription-section { margin-top: 0; }
