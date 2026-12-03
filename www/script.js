@@ -1439,6 +1439,30 @@ async function loadPublicProfile(targetUserId = null) {
     const editPanel = document.getElementById("profile-edit-panel");
     const followButton = document.getElementById("profile-follow-button");
     const backButton = document.getElementById("profile-back-to-own-button");
+    const profileName = document.getElementById("public-profile-name");
+    const profileUsername = document.getElementById("public-profile-username");
+    const profileBio = document.getElementById("public-profile-bio");
+    const profileRole = document.getElementById("public-profile-role");
+    const profileAvatar = document.getElementById("public-profile-avatar");
+    const profileAvatarPlaceholder = document.getElementById("public-profile-avatar-placeholder");
+    const followersCount = document.getElementById("profile-followers-count");
+    const followingCount = document.getElementById("profile-following-count");
+    const socialContainer = document.getElementById("public-social-links");
+
+    // Clear the previous account immediately so a failed/new request cannot
+    // leave another person's details visible while this profile loads.
+    if (profileName) profileName.textContent = "Loading profile...";
+    if (profileUsername) profileUsername.textContent = "";
+    if (profileBio) profileBio.textContent = "";
+    if (profileRole) profileRole.textContent = "";
+    if (profileAvatar) { profileAvatar.removeAttribute("src"); profileAvatar.style.display = "none"; }
+    if (profileAvatarPlaceholder) profileAvatarPlaceholder.style.display = "flex";
+    if (followersCount) followersCount.textContent = "—";
+    if (followingCount) followingCount.textContent = "—";
+    if (socialContainer) socialContainer.replaceChildren();
+    if (socialSection) socialSection.style.display = "none";
+    if (editToggle) editToggle.style.display = "none";
+    if (editPanel) editPanel.style.display = "none";
 
     activeViewedProfileId = null;
     if (followButton) {
@@ -1489,9 +1513,13 @@ async function loadPublicProfile(targetUserId = null) {
     }
 
     if (!profile) {
-        if (document.getElementById("public-profile-name")) {
-            document.getElementById("public-profile-name").textContent = "Profile unavailable";
-        }
+        activeViewedProfileId = null;
+        if (profileName) profileName.textContent = "Profile unavailable";
+        if (profileBio) profileBio.textContent = "This account could not be loaded.";
+        if (followersCount) followersCount.textContent = "—";
+        if (followingCount) followingCount.textContent = "—";
+        if (socialContainer) socialContainer.replaceChildren();
+        if (socialSection) socialSection.style.display = "none";
         return;
     }
 
@@ -1541,20 +1569,28 @@ async function loadPublicProfile(targetUserId = null) {
         if (msg) msg.textContent = "";
     }
 
-    const followers = await client.from("account_follows").select("id", { count: "exact", head: true }).eq("following_id", profile.user_id);
-    const following = await client.from("account_follows").select("id", { count: "exact", head: true }).eq("follower_id", profile.user_id);
+    const [followers, following] = await Promise.all([
+        client.from("account_follows").select("id", { count: "exact", head: true }).eq("following_id", profile.user_id),
+        client.from("account_follows").select("id", { count: "exact", head: true }).eq("follower_id", profile.user_id)
+    ]);
     if (client !== supabase || loadId !== publicProfileLoadId) return;
-    const followersCount = document.getElementById("profile-followers-count");
-    const followingCount = document.getElementById("profile-following-count");
-    if (followersCount) followersCount.textContent = String(followers.count || 0);
-    if (followingCount) followingCount.textContent = String(following.count || 0);
+    if (followersCount) followersCount.textContent = followers.error ? "—" : String(followers.count ?? 0);
+    if (followingCount) followingCount.textContent = following.error ? "—" : String(following.count ?? 0);
+    if (followers.error) console.error("Profile followers count error:", followers.error);
+    if (following.error) console.error("Profile following count error:", following.error);
 
     if (followButton && canFollowViewedProfile) {
-        const { data: existingFollow } = await client.from("account_follows")
+        const { data: existingFollow, error: followLookupError } = await client.from("account_follows")
             .select("id").eq("follower_id", session.user.id).eq("following_id", profile.user_id).maybeSingle();
         if (client !== supabase || loadId !== publicProfileLoadId) return;
-        followButton.textContent = existingFollow ? "Unfollow" : "Follow";
-        followButton.classList.toggle("is-following", !!existingFollow);
+        if (followLookupError) {
+            console.error("Profile follow state error:", followLookupError);
+            followButton.textContent = "Follow";
+            followButton.classList.remove("is-following");
+        } else {
+            followButton.textContent = existingFollow ? "Unfollow" : "Follow";
+            followButton.classList.toggle("is-following", !!existingFollow);
+        }
     }
 
     if (socialSection) socialSection.style.display = profile.role === "developer" ? "block" : "none";
@@ -1574,10 +1610,17 @@ async function loadPublicProfile(targetUserId = null) {
             } else {
                 links.forEach(link => {
                     const anchor = document.createElement("a");
-                    anchor.href = link.profile_url;
+                    let safeUrl;
+                    try {
+                        safeUrl = new URL(link.profile_url);
+                    } catch {
+                        return;
+                    }
+                    if (!["https:", "http:"].includes(safeUrl.protocol)) return;
+                    anchor.href = safeUrl.href;
                     anchor.target = "_blank";
                     anchor.rel = "noopener noreferrer";
-                    anchor.textContent = link.platform_name;
+                    anchor.textContent = link.platform_name || "Social profile";
                     socialContainer.appendChild(anchor);
                 });
             }
