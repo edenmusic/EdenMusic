@@ -2571,7 +2571,10 @@ async function loginFanAccount() {
 
         if (pendingClient) {
             const activation = await completeEdenAccountLogin(client, user.id);
-            if (activation?.error) throw activation.error;
+            if (activation?.error) {
+                await cancelEdenAccountLogin(client);
+                throw activation.error;
+            }
         }
         if (client !== supabase) return;
 
