@@ -189,9 +189,9 @@
 <!-- ================= ARTIST DASHBOARD ================= -->
 <section id="artist-dashboard" class="artist-dashboard">
 
-    <button class="secondary-btn" onclick="closeDeveloperDashboard()">← Back to Profile</button>
+    <button class="secondary-btn" onclick="closeartistDashboard()">← Back to Profile</button>
 
-    <div id="developer-login" class="dashboard-card artist-auth-card">
+    <div id="artist-login" class="dashboard-card artist-auth-card">
         <span class="eyebrow">EDEN MUSIC</span>
         <h3>Artist Account</h3>
         <p class="fan-auth-description">Sign in to your artist account to open your profile and dashboard.</p>
@@ -199,16 +199,16 @@
         <div id="artist-login-panel" class="artist-auth-panel">
             <h3>SIGN IN</h3>
             <div class="fan-form-field">
-                <label for="developer-email">Email Address</label>
-                <input id="developer-email" type="email" placeholder="you@example.com" autocomplete="email">
+                <label for="artist-email">Email Address</label>
+                <input id="artist-email" type="email" placeholder="you@example.com" autocomplete="email">
             </div>
             <div class="fan-form-field">
-                <label for="developer-password">Password</label>
-                <input id="developer-password" type="password" placeholder="Your password" autocomplete="current-password">
+                <label for="artist-password">Password</label>
+                <input id="artist-password" type="password" placeholder="Your password" autocomplete="current-password">
             </div>
             <button type="button" class="text-btn fan-auth-link" onclick="showArtistForgotPassword()">Forgot Password?</button>
-            <button id="developer-login-button" class="primary-btn fan-auth-primary" onclick="developerLogin()">Sign In</button>
-            <p id="developer-login-message" class="fan-auth-message" aria-live="polite"></p>
+            <button id="artist-login-button" class="primary-btn fan-auth-primary" onclick="artistLogin()">Sign In</button>
+            <p id="artist-login-message" class="fan-auth-message" aria-live="polite"></p>
             <button type="button" class="text-btn fan-auth-secondary" onclick="showArtistRegister()">New here? Create a free Fan account</button>
         </div>
 
@@ -241,26 +241,26 @@
         </div>
     </div>
 
-    <div id="developer-dashboard-header" class="dashboard-header">
+    <div id="artist-dashboard-header" class="dashboard-header">
         <div>
-            <span class="eyebrow">DEVELOPER</span>
+            <span class="eyebrow">artist</span>
             <h2>Artist Dashboard</h2>
             <p>Manage Eden Music releases.</p>
         </div>
     </div>
 
-    <div id="developer-dashboard-back" class="developer-dashboard-back" style="display:none;"><button type="button" class="secondary-btn" onclick="closeDeveloperDashboardSection()">← Back to Dashboard</button><h2 id="developer-dashboard-section-title"></h2></div>
+    <div id="artist-dashboard-back" class="artist-dashboard-back" style="display:none;"><button type="button" class="secondary-btn" onclick="closeartistDashboardSection()">← Back to Dashboard</button><h2 id="artist-dashboard-section-title"></h2></div>
 
-<div id="developer-dashboard-menu" class="developer-dashboard-menu">
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('songs')"><div><span class="eyebrow">MUSIC</span><strong>Song Management</strong><small>Upload and manage your music library.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('videos')"><div><span class="eyebrow">VIDEO</span><strong>Video Management</strong><small>Upload and manage exclusive videos.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('linked')"><div><span class="eyebrow">CONTENT</span><strong>Linked Account Content</strong><small>Review and manage linked social content.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('live')"><div><span class="eyebrow">LIVE</span><strong>Live Event Management</strong><small>Create and control live events.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('merch')"><div><span class="eyebrow">STORE</span><strong>Merchandise Management</strong><small>Add and manage Eden Music merchandise.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
-    <button type="button" class="developer-dashboard-menu-item" onclick="openDeveloperDashboardSection('profile')"><div><span class="eyebrow">PROFILE</span><strong>Profile Editing</strong><small>Update the public artist profile.</small></div><span class="developer-dashboard-menu-arrow">›</span></button>
+<div id="artist-dashboard-menu" class="artist-dashboard-menu">
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('songs')"><div><span class="eyebrow">MUSIC</span><strong>Song Management</strong><small>Upload and manage your music library.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('videos')"><div><span class="eyebrow">VIDEO</span><strong>Video Management</strong><small>Upload and manage exclusive videos.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('linked')"><div><span class="eyebrow">CONTENT</span><strong>Linked Account Content</strong><small>Review and manage linked social content.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('live')"><div><span class="eyebrow">LIVE</span><strong>Live Event Management</strong><small>Create and control live events.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('merch')"><div><span class="eyebrow">STORE</span><strong>Merchandise Management</strong><small>Add and manage Eden Music merchandise.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
+    <button type="button" class="artist-dashboard-menu-item" onclick="openartistDashboardSection('profile')"><div><span class="eyebrow">PROFILE</span><strong>Profile Editing</strong><small>Update the public artist profile.</small></div><span class="artist-dashboard-menu-arrow">›</span></button>
 </div>
 
-<div id="developer-dashboard-section-songs" class="developer-dashboard-section"><div id="developer-controls" class="dashboard-card">
+<div id="artist-dashboard-section-songs" class="artist-dashboard-section"><div id="artist-controls" class="dashboard-card">
 
         <label for="song-title-input">Song Title</label>
         <input id="song-title-input" type="text" placeholder="Enter song title">
@@ -294,11 +294,11 @@
         </div>
     </div>
 
-    <div id="developer-release-list" class="developer-release-list">
+    <div id="artist-release-list" class="artist-release-list">
         <p class="dashboard-empty">Loading releases...</p>
     </div></div>
 
-    <div id="developer-dashboard-section-videos" class="developer-dashboard-section"><div class="dashboard-header">
+    <div id="artist-dashboard-section-videos" class="artist-dashboard-section"><div class="dashboard-header">
         <div>
             <span class="eyebrow">FUN VAULT</span>
             <h3>Fun Vault Videos</h3>
@@ -357,11 +357,11 @@
         </div>
     </div>
 
-    <div id="fun-vault-list" class="developer-release-list">
+    <div id="fun-vault-list" class="artist-release-list">
         <p class="dashboard-empty">Loading Fun Vault videos...</p>
     </div></div>
 
-    <div id="developer-dashboard-section-linked" class="developer-dashboard-section"><div class="dashboard-header">
+    <div id="artist-dashboard-section-linked" class="artist-dashboard-section"><div class="dashboard-header">
         <div>
             <span class="eyebrow">CONTENT</span>
             <h3>Linked Account Content</h3>
@@ -383,12 +383,12 @@
 
     </div>
 
-    <div id="linked-content-list" class="developer-release-list">
+    <div id="linked-content-list" class="artist-release-list">
         <p class="dashboard-empty">No new linked content yet.</p>
     </div></div>
 
 
-    <div id="developer-dashboard-section-live" class="developer-dashboard-section"><div class="dashboard-header">
+    <div id="artist-dashboard-section-live" class="artist-dashboard-section"><div class="dashboard-header">
         <div>
             <span class="eyebrow">UPCOMING EVENTS</span>
             <h3>Upcoming Events</h3>
@@ -441,7 +441,7 @@
         <p id="fan-vault-event-save-message"></p>
     </div>
 
-    <div id="fan-vault-dashboard-events" class="developer-release-list">
+    <div id="fan-vault-dashboard-events" class="artist-release-list">
         <p class="dashboard-empty">Loading upcoming events...</p>
     </div>
     <div class="dashboard-header">
@@ -492,7 +492,7 @@
     </div>
 
 
-    <div id="developer-dashboard-section-merch" class="developer-dashboard-section"><div class="dashboard-header">
+    <div id="artist-dashboard-section-merch" class="artist-dashboard-section"><div class="dashboard-header">
         <div>
             <span class="eyebrow">MERCHANDISE</span>
             <h3>Merchandise Management</h3>
@@ -500,7 +500,7 @@
         </div>
     </div>
 
-    <div id="developer-merch-controls" class="dashboard-card">
+    <div id="artist-merch-controls" class="dashboard-card">
         <label for="merch-name">Name</label>
         <input id="merch-name" type="text" placeholder="Eden Music T-Shirt">
 
@@ -534,11 +534,11 @@
         <p id="merch-save-message"></p>
     </div>
 
-    <div id="developer-merch-list" class="developer-release-list">
+    <div id="artist-merch-list" class="artist-release-list">
         <p class="dashboard-empty">Loading merchandise...</p>
     </div></div>
 
-    <div id="developer-dashboard-section-profile" class="developer-dashboard-section"><div class="dashboard-header">
+    <div id="artist-dashboard-section-profile" class="artist-dashboard-section"><div class="dashboard-header">
         <div>
             <span class="eyebrow">PROFILE</span>
             <h3>Artist Profile</h3>
@@ -546,7 +546,7 @@
         </div>
     </div>
 
-    <div id="developer-profile-controls" class="dashboard-card">
+    <div id="artist-profile-controls" class="dashboard-card">
         <label for="profile-display-name">Display Name</label>
         <input id="profile-display-name" type="text" placeholder="Eden">
 
@@ -557,14 +557,14 @@
 
         <div class="profile-editor-avatar">
             <img
-                id="developer-profile-avatar"
+                id="artist-profile-avatar"
                 class="profile-avatar-image"
                 src=""
                 alt="Profile picture"
             >
 
             <div
-                id="developer-profile-avatar-placeholder"
+                id="artist-profile-avatar-placeholder"
                 class="profile-avatar"
             >
                 ✨
@@ -607,7 +607,7 @@
     <button
             id="save-profile-button"
             class="primary-btn"
-            onclick="saveDeveloperProfile()"
+            onclick="saveartistProfile()"
         >
             Save Profile
         </button>
@@ -919,7 +919,7 @@
             <button type="button" id="profile-more-options-button" class="profile-more-options-button" aria-label="More profile options" aria-expanded="false" onclick="toggleProfileMoreOptions()">⋮</button>
             <div id="profile-more-options-menu" class="profile-more-options-menu" style="display:none;">
                 <div class="profile-more-options-heading">MORE OPTIONS</div>
-                <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openDeveloperDashboard()" style="display:none;">Artist Dashboard</button>
+                <button type="button" id="profile-artist-dashboard-button" class="secondary-btn profile-menu-logout" onclick="openartistDashboard()" style="display:none;">Artist Dashboard</button>
                 <div id="account-centre-section" class="profile-section account-centre-section" style="display:none;">
                     <span class="eyebrow">ACCOUNT CENTRE</span>
                     <h3>Your Accounts</h3>
@@ -932,7 +932,7 @@
                     <p id="account-centre-message" aria-live="polite"></p>
                 </div>
                 <button type="button" id="profile-fan-logout-button" class="secondary-btn profile-menu-logout" onclick="fanLogout()" style="display:none;">Log Out</button>
-                <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="developerLogout()" style="display:none;">Log Out</button>
+                <button type="button" id="profile-artist-logout-button" class="secondary-btn profile-menu-logout" onclick="artistLogout()" style="display:none;">Log Out</button>
             </div>
         </div>
     </div>
