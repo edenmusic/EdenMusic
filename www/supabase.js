@@ -250,11 +250,25 @@ export function getPendingEdenAccountLoginClient() {
     return pendingAccountLogin?.client || null;
 }
 
-export function completeEdenAccountLogin(client, userId) {
+export async function completeEdenAccountLogin(client, userId) {
     if (!client || !userId || pendingAccountLogin?.client !== client) {
         return { error: new Error("The pending account login is no longer active.") };
     }
-    activateClient(client, pendingAccountLogin.storageKey, userId);
+
+    // Persist the authenticated session mapping explicitly. Do not rely solely
+    // on the asynchronous auth-state listener to register this account.
+    const { data: { session }, error } = await client.auth.getSession();
+    if (error) return { error };
+    if (!session?.user?.id || session.user.id !== userId) {
+        return { error: new Error("The new account session could not be verified.") };
+    }
+
+    const storageKey = pendingAccountLogin.storageKey;
+    const map = readStorageMap();
+    map[userId] = storageKey;
+    writeStorageMap(map);
+    activateClient(client, storageKey, userId);
+    storeEdenSession(session, true);
     pendingAccountLogin = null;
     return { error: null };
 }
