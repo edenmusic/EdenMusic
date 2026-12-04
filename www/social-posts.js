@@ -124,7 +124,7 @@ async function deletePost(post) {
 }
 
 function createPostCard(post,userId,{compact=false}={}) {
-  const card = node("article",compact ? "account-post-card account-post-grid-card" : "account-post-card");
+  const card = node("article",compact ? "account-post-card account-post-grid-card" : "reel-card account-post-card account-post-reel-card");
   card.id = "post-" + post.id;
   if (compact) {
     const preview = node("div",post.media_type === "video" ? "account-post-grid-video" : "account-post-grid-image");
@@ -173,7 +173,7 @@ function createPostCard(post,userId,{compact=false}={}) {
 
   const media = node("div","account-post-media " + (post.media_type === "video" ? "is-video" : "is-image"));
   if (post.media_type === "video") {
-    const video = node("video","account-post-video");
+    const video = node("video","public-reel-video account-post-video");
     video.src = post.media_urls?.[0] || "";
     video.controls = true;
     video.playsInline = true;
@@ -209,10 +209,9 @@ function createPostCard(post,userId,{compact=false}={}) {
 }
 
 async function loadHomePosts() {
-  const container=byId("account-home-feed");
+  const container=byId("public-reels-container");
   if (!container) return;
   const request=++homePostsRequest;
-  container.replaceChildren(node("p","dashboard-empty","Loading posts..."));
   try {
     const {data,error}=await supabase.from("account_posts")
       .select("id,owner_id,media_type,media_urls,caption,song_id,created_at")
@@ -222,11 +221,14 @@ async function loadHomePosts() {
     const posts=await enrichPosts(data || []);
     if (request!==homePostsRequest) return;
     const user=await getCurrentUser();
-    container.replaceChildren();
-    if (!posts.length) { container.append(node("p","dashboard-empty","No posts yet. Posts from Eden Music accounts will appear here.")); return; }
+    container.querySelectorAll(".account-post-reel-card").forEach(card=>card.remove());
+    if (!posts.length) {
+      if (!container.querySelector(".reel-card")) container.append(node("p","dashboard-empty","No behind-the-scenes videos or account posts yet."));
+      return;
+    }
     posts.forEach(post=>container.append(createPostCard(post,user?.id)));
   } catch(error) {
-    if(request===homePostsRequest) container.replaceChildren(node("p","dashboard-empty","Posts are temporarily unavailable."));
+    if(request===homePostsRequest && !container.querySelector(".reel-card")) container.append(node("p","dashboard-empty","Account posts are temporarily unavailable."));
     console.error("Home social feed error:",error);
   }
 }
