@@ -1,5 +1,6 @@
 import { EDEN_APP_ASSETS } from "./app-assets-config.js";
 import { initSocialPosts } from "./social-posts.js";
+import { initMusicExperience } from "./music-experience.js";
 import { supabase, onEdenAuthStateChange, beginEdenAccountLogin, getPendingEdenAccountLoginClient, completeEdenAccountLogin, cancelEdenAccountLogin } from './supabase.js';
 window.EDEN_APP_ASSETS = EDEN_APP_ASSETS;
 
@@ -274,7 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    loadSongsFromSupabase();
+    loadSongsFromSupabase().then(() => initMusicExperience());
 });
 
 // 1. App Router Controller Mechanics
@@ -349,7 +350,7 @@ if (audio && track.audioUrl) {
     audio.src = track.audioUrl;
     audio.load();
 
-    audio.play().catch(error => {
+    audio.play().then(() => window.recordMusicPlay?.(track.id)).catch(error => {
         console.error("Audio playback error:", error);
     });
 }
@@ -756,34 +757,7 @@ function closeMusicScreen() {
     }
 }
 
-function searchSongs() {
-    const searchInput = document.getElementById("song-search");
-    const songs = document.querySelectorAll(".song-row");
-
-    if (!searchInput) return;
-
-    const searchTerm = searchInput.value.toLowerCase().trim();
-
-    let visibleSongs = 0;
-
-    songs.forEach(song => {
-        const title = song.dataset.title.toLowerCase();
-
-        if (title.includes(searchTerm)) {
-            song.style.display = "flex";
-            visibleSongs++;
-        } else {
-            song.style.display = "none";
-        }
-    });
-
-    const count = document.getElementById("song-count");
-
-    if (count) {
-        count.textContent =
-            `${visibleSongs} song${visibleSongs === 1 ? "" : "s"}`;
-    }
-}
+function searchSongs() { window.searchMusicCatalogue?.(); }
 function closeSongPlayer() {
     const player = document.getElementById("song-player");
 
