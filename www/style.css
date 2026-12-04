@@ -3756,3 +3756,8 @@ body.global-search-open { overflow: hidden; }
 .account-home-feed > .account-post-card .account-post-media.is-video { min-height:360px; }
 .account-home-feed > .account-post-card .account-post-photo-track { height:100%; }
 .account-home-feed > .account-post-card .account-post-photo { height:100%; max-height:65vh; object-fit:contain; }
+
+.account-post-grid-video { position:relative; overflow:hidden; }
+.account-post-grid-preview { display:block; width:100%; height:100%; object-fit:cover; }
+.account-post-grid-play { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:26px; background:rgba(0,0,0,.14); pointer-events:none; }
+.account-post-grid-image { overflow:hidden; }
