@@ -3749,3 +3749,10 @@ body.global-search-open { overflow: hidden; }
  .account-post-modal-panel { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }
  .account-post-media.is-video,.account-post-video { max-height:70vh; }
 }
+
+.account-home-feed { max-height:calc(100dvh - 190px); overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y mandatory; padding-bottom:10px; }
+.account-home-feed > .account-post-card { scroll-snap-align:start; min-height:min(72vh,760px); display:flex; flex-direction:column; }
+.account-home-feed > .account-post-card .account-post-media { flex:1; }
+.account-home-feed > .account-post-card .account-post-media.is-video { min-height:360px; }
+.account-home-feed > .account-post-card .account-post-photo-track { height:100%; }
+.account-home-feed > .account-post-card .account-post-photo { height:100%; max-height:65vh; object-fit:contain; }
