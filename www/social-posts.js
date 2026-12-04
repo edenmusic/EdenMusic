@@ -234,7 +234,7 @@ async function loadProfilePosts(profileId,tab="posts") {
       .select("id,owner_id,media_type,media_urls,caption,song_id,created_at")
       .eq("owner_id",profileId).eq("is_published",true).order("created_at",{ascending:false});
     if(tab==="reels") query=query.eq("media_type","video");
-    const [{data,error},{count}] = await Promise.all([
+    const [{data,error},countResult] = await Promise.all([
       query.limit(60),
       supabase.from("account_posts").select("id",{count:"exact",head:true}).eq("owner_id",profileId).eq("is_published",true)
     ]);
@@ -243,10 +243,8 @@ async function loadProfilePosts(profileId,tab="posts") {
     const posts=await enrichPosts(data || []);
     const user=await getCurrentUser();
     container.replaceChildren();
-    const count=byId("profile-posts-count");
-    if(count) count.textContent=String(count===null?0:arguments[2] || (tab==="posts" ? (data||[]).length : count.textContent));
     const total=byId("profile-posts-count");
-    if(total) total.textContent=String(arguments.length ? (await supabase.from("account_posts").select("id",{count:"exact",head:true}).eq("owner_id",profileId).eq("is_published",true)).count ?? 0 : 0);
+    if(total) total.textContent=String(countResult.count ?? 0);
     if(!posts.length) {
       const empty=node("div","profile-content-empty");
       empty.append(node("strong",null,tab==="reels"?"No reels yet":"No posts yet"),node("span",null,tab==="reels"?"Published profile videos will appear here.":"Published profile posts will appear here."));
