@@ -1,4 +1,5 @@
 import { EDEN_APP_ASSETS } from "./app-assets-config.js";
+import { initSocialPosts } from "./social-posts.js";
 import { supabase, onEdenAuthStateChange, beginEdenAccountLogin, getPendingEdenAccountLoginClient, completeEdenAccountLogin, cancelEdenAccountLogin } from './supabase.js';
 window.EDEN_APP_ASSETS = EDEN_APP_ASSETS;
 
@@ -186,6 +187,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     loadPublicReels();
+    initSocialPosts();
     refreshActiveAccountUI().catch(error => console.error("Active account initialization error:", error));
 
     const progressBar = document.getElementById("player-progress");
@@ -356,6 +358,7 @@ document.body.classList.add("player-open");
 
     renderLyricsDisplay(track.id);
 }
+window.playSong = playSong;
 
 // 3. Media Ingestion Node Engine (Artist Dashboard Preference)
 let artistUserId = null;
@@ -1229,22 +1232,18 @@ async function saveartistProfile() {
 
 
 function selectProfileContentTab(tab) {
-    const allowedTabs = {
-        posts: ["No posts yet", "Published profile posts will appear here."],
-        reels: ["No reels yet", "Published profile videos will appear here."],
-        tagged: ["No tagged content", "Content featuring this account will appear here."]
-    };
-    const selected = allowedTabs[tab] ? tab : "posts";
+    const selected = ["posts","reels","tagged"].includes(tab) ? tab : "posts";
     document.querySelectorAll(".profile-content-tab").forEach(button => {
         const active = button.dataset.profileTab === selected;
         button.classList.toggle("active", active);
         button.setAttribute("aria-selected", String(active));
     });
-    const grid = document.getElementById("profile-content-grid");
-    if (grid) {
-        const [heading, description] = allowedTabs[selected];
-        grid.innerHTML = '<div class="profile-content-empty"><strong>' + heading + '</strong><span>' + description + '</span></div>';
+    if (selected === "tagged") {
+        const grid = document.getElementById("profile-content-grid");
+        if (grid) grid.innerHTML = '<div class="profile-content-empty"><strong>No tagged content</strong><span>Content featuring this account will appear here.</span></div>';
+        return;
     }
+    window.loadProfilePosts?.(activeViewedProfileId, selected);
 }
 window.selectProfileContentTab = selectProfileContentTab;
 
@@ -1526,6 +1525,7 @@ async function loadPublicProfile(targetUserId = null) {
     const artistHeader = document.getElementById("artist-public-profile-header");
     const socialSection = document.getElementById("artist-public-social-section");
     const editToggle = document.getElementById("profile-edit-toggle");
+    const createPostButton = document.getElementById("profile-create-post-button");
     const editPanel = document.getElementById("profile-edit-panel");
     const followButton = document.getElementById("profile-follow-button");
     const backButton = document.getElementById("profile-back-to-own-button");
@@ -1552,6 +1552,7 @@ async function loadPublicProfile(targetUserId = null) {
     if (socialContainer) socialContainer.replaceChildren();
     if (socialSection) socialSection.style.display = "none";
     if (editToggle) editToggle.style.display = "none";
+    if (createPostButton) createPostButton.style.display = "none";
     if (editPanel) editPanel.style.display = "none";
 
     activeViewedProfileId = null;
@@ -1641,6 +1642,7 @@ async function loadPublicProfile(targetUserId = null) {
     }
 
     if (editToggle) editToggle.style.display = isOwnProfile ? "inline-flex" : "none";
+    if (createPostButton) createPostButton.style.display = isOwnProfile ? "inline-flex" : "none";
     if (editPanel) editPanel.style.display = "none";
     if (editToggle) editToggle.setAttribute("aria-expanded", "false");
     if (followButton) followButton.style.setProperty("display", canFollowViewedProfile ? "inline-flex" : "none", "important");
@@ -1716,6 +1718,7 @@ async function loadPublicProfile(targetUserId = null) {
             }
         }
     }
+    await window.loadProfilePosts?.(profile.user_id, "posts");
 }
 
 function toggleProfileEditor(forceOpen) {
