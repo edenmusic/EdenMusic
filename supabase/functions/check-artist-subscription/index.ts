@@ -2,7 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const corsHeaders = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 function respond(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } }); }
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, message: "Method not allowed." }, 405);
@@ -27,7 +26,8 @@ Deno.serve(async (req) => {
       if (expiryError) throw expiryError;
       subscription.status = "expired";
     }
-    const active = profile?.role === "artist" && subscription?.status === "active" && !!subscription.ends_at && new Date(subscription.ends_at).getTime() > Date.now();
+    const active = profile?.role === "artist" && subscription?.status === "active" &&
+      (subscription.plan_id === "free" || (!!subscription.ends_at && new Date(subscription.ends_at).getTime() > Date.now()));
     return respond({ success: true, role: profile?.role || null, has_artist_access: !!active, subscription: subscription || null });
   } catch (error) {
     console.error("check-artist-subscription error:", error);
