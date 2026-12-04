@@ -3228,11 +3228,7 @@ async function loadFanVaultVideos() {
         return;
     }
 
-    if (!videos?.length) {
-        container.innerHTML =
-            '<p class="dashboard-empty">No exclusive videos yet.</p>';
-        return;
-    }
+    container.replaceChildren();
 
     const cards = await Promise.all(
         videos.map(async video => {
@@ -3297,6 +3293,7 @@ async function loadFanVaultVideos() {
     );
 
     container.innerHTML = cards.join("");
+    await window.loadFanVaultPosts?.();
     setupFanVaultReelAutoplay();
     setupFanVaultReelTap();
     setupFanVaultDoubleTapLike();
