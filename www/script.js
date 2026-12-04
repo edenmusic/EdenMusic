@@ -8281,7 +8281,7 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
     if (message) message.textContent = "Loading subscription information...";
     try {
         const [plansResult, access] = await Promise.all([
-            client.from("artist_plans").select("id,name,description,duration_days,amount_minor,currency").eq("is_active", true).order("duration_days", { ascending: true }),
+            client.from("artist_plans").select("id,name,description,duration_days,amount_minor,currency").eq("is_active", true).order("amount_minor", { ascending: true }),
             getArtistAccessState(client)
         ]);
         if (client !== supabase) return;
@@ -8289,10 +8289,12 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
         const subscription = access.subscription || null;
         const isArtist = profile.role === "artist", active = !!access.has_artist_access;
         if (title) title.textContent = active && isArtist ? "Artist membership active" : isArtist ? "Renew Artist membership" : "Become an Artist";
-        if (description) description.textContent = active && subscription?.ends_at
-            ? "Your Artist features are active until " + new Date(subscription.ends_at).toLocaleDateString() + "."
-            : isArtist ? "Your Artist identity is permanent. Renew your subscription to restore paid Artist features."
-            : "Choose a monthly plan. Successful payment verification automatically upgrades your Fan account to Artist.";
+        if (description) description.textContent = active && subscription?.plan_id === "free"
+            ? "Your Free Artist plan is active with no expiry."
+            : active && subscription?.ends_at
+                ? "Your Artist features are active until " + new Date(subscription.ends_at).toLocaleDateString() + "."
+                : isArtist ? "Your Artist identity is permanent. Renew your subscription to restore paid Artist features."
+                : "Choose a plan. The Free plan upgrades your Fan account to Artist immediately; paid plans activate after payment verification.";
         if (message) message.textContent = "";
         const plans = plansResult.data || [];
         if (!plans.length) {
@@ -8310,7 +8312,12 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
             duration.textContent = plan.duration_days + " days" + (plan.description ? " · " + plan.description : "");
             details.append(name, price, duration);
             const button = document.createElement("button"); button.type = "button"; button.className = "primary-btn";
-            button.textContent = active ? "Renew" : isArtist ? "Renew subscription" : "Choose plan";
+            const isCurrentPlan = active && subscription?.plan_id === plan.id;
+            const freeBlocked = plan.id === "free" && active && subscription?.plan_id !== "free";
+            button.textContent = isCurrentPlan ? "Current plan" : plan.id === "free"
+                ? freeBlocked ? "Available after current plan" : "Activate free plan"
+                : active ? "Renew" : isArtist ? "Renew subscription" : "Choose plan";
+            button.disabled = isCurrentPlan || freeBlocked;
             button.addEventListener("click", () => startArtistSubscription(plan.id, client));
             card.append(details, button); plansList?.append(card);
         }
@@ -8321,6 +8328,22 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
 }
 async function startArtistSubscription(planId, client = supabase) {
     const message = document.getElementById("artist-subscription-message");
+    if (planId === "free") {
+        if (message) message.textContent = "Activating your Free Artist plan...";
+        try {
+            const { data, error } = await client.functions.invoke("activate-free-artist-plan");
+            if (error) throw error;
+            if (!data?.success) throw new Error(data?.message || "Could not activate the Free Artist plan.");
+            if (client === supabase) {
+                await refreshActiveAccountUI();
+                if (message) message.textContent = data.message || "Your account is now an Artist account on the Free plan.";
+            }
+        } catch (error) {
+            console.error("Free Artist plan activation error:", error);
+            if (message && client === supabase) message.textContent = error.message || "Could not activate the Free Artist plan.";
+        }
+        return;
+    }
     if (message) message.textContent = "Preparing secure checkout...";
     try {
         const { data, error } = await client.functions.invoke("create-artist-subscription", { body: { plan_id: planId } });
