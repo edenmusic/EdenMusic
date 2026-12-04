@@ -6828,7 +6828,11 @@ function closeTikTokReel() {
 
     if (viewer) {
         viewer.classList.remove("active");
+        viewer.querySelector(".tiktok-reel-post-image")?.remove();
+        delete viewer.dataset.accountPostId;
+        delete viewer.dataset.accountPostIndex;
     }
+    if (video) video.hidden = false;
 
     window.currentTikTokReelVideo = null;
     const temporaryCardId = viewer?.dataset.searchTemporaryCard;
