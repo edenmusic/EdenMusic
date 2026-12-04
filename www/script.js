@@ -134,7 +134,7 @@ async function checkartistSession(sessionOverride = undefined) {
             .select("role").eq("user_id", session.user.id).maybeSingle();
         if (!isCurrent()) return false;
         if (error) throw error;
-        if (!profile || !profile.role === "artist") { reset(); return false; }
+        if (!profile || profile.role !== "artist") { reset(); return false; }
         const { data: access, error: accessError } = await client.functions.invoke("check-artist-subscription");
         if (!isCurrent()) return false;
         if (accessError) throw accessError;
@@ -1351,12 +1351,11 @@ async function renderEdenAccountCentre(activeUserId = null, activeRole = null) {
     const activeAccount = (window.getSavedEdenAccounts?.() || []).find(account => account.user_id === activeUserId);
     const role = activeRole || activeAccount?.role || null;
     if (activeUserId && role === "fan" && fanLogoutButton) fanLogoutButton.style.display = "block";
-    if (activeUserId && (role === "artist" || role === "artist")) {
+    if (activeUserId && role === "artist") {
         if (artistLogoutButton) artistLogoutButton.style.display = "block";
-    }
-    if (activeUserId && (role === "artist" || role === "artist") && artistDashboardButton) {
-        const { data: access } = await supabase.functions.invoke("check-artist-subscription");
-        if (access?.has_artist_access) artistDashboardButton.style.display = "block";
+        // Artist identity is permanent. Show the dashboard entry for every Artist;
+        // openartistDashboard() performs the active-subscription access check.
+        if (artistDashboardButton) artistDashboardButton.style.display = "block";
     }
 
     const accounts = (window.getSavedEdenAccounts?.() || []).slice(0, 7);
