@@ -233,6 +233,26 @@ async function loadHomePosts() {
   }
 }
 
+async function loadFanVaultPosts() {
+  const container=byId("fan-vault-videos");
+  if(!container) return;
+  try {
+    const {data,error}=await supabase.from("account_posts")
+      .select("id,owner_id,media_type,media_urls,caption,song_id,created_at")
+      .eq("is_published",true).order("created_at",{ascending:false}).limit(40);
+    if(error) throw error;
+    const posts=await enrichPosts(data || []);
+    const user=await getCurrentUser();
+    container.querySelectorAll(".account-post-reel-card").forEach(card=>card.remove());
+    posts.forEach(post=>container.append(createPostCard(post,user?.id)));
+    if(!container.children.length) container.append(node("p","dashboard-empty","No exclusive videos or account posts yet."));
+  } catch(error) {
+    console.error("Fan Vault account posts error:",error);
+    if(!container.querySelector(".reel-card")) container.append(node("p","dashboard-empty","Account posts are temporarily unavailable."));
+  }
+}
+window.loadFanVaultPosts=loadFanVaultPosts;
+
 async function loadProfilePosts(profileId,tab="posts") {
   const container=byId("profile-content-grid");
   if (!container || !profileId) return;
