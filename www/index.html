@@ -119,6 +119,12 @@
     </section>
 
 
+    <!-- ================= ACCOUNT SOCIAL FEED ================= -->
+    <section class="section account-home-feed-section">
+        <div class="section-heading"><div><span class="eyebrow">COMMUNITY</span><h2>Posts</h2></div><button type="button" class="text-btn" onclick="openProfileScreen()">My profile</button></div>
+        <div id="account-home-feed" class="account-home-feed"><p class="dashboard-empty">Loading posts...</p></div>
+    </section>
+
     <!-- ================= REELS ================= -->
 <section class="section">
 
@@ -970,11 +976,12 @@
 
         <div id="profile-follow-summary" class="profile-follow-summary">
             <span><strong id="profile-posts-count">0</strong> posts</span>
-            <span><strong id="profile-followers-count">0</strong> followers</span>
-            <span><strong id="profile-following-count">0</strong> following</span>
+            <button type="button" class="profile-stat-button" onclick="openAccountConnections('followers')"><strong id="profile-followers-count">0</strong> followers</button>
+            <button type="button" class="profile-stat-button" onclick="openAccountConnections('following')"><strong id="profile-following-count">0</strong> following</button>
         </div>
         <div class="profile-action-row">
             <button type="button" id="profile-edit-toggle" class="secondary-btn profile-edit-toggle" onclick="toggleProfileEditor()" style="display:none;" aria-expanded="false">Edit Profile</button>
+            <button type="button" id="profile-create-post-button" class="primary-btn" onclick="openPostComposer()" style="display:none;">＋ Create Post</button>
             <button type="button" id="profile-follow-button" class="primary-btn profile-follow-button" onclick="toggleAccountFollow()" style="display:none;">Follow</button>
         </div>
         <div id="profile-edit-panel" class="profile-edit-panel" style="display:none;">
@@ -1127,6 +1134,26 @@
 
 </div>
 
+
+<!-- ================= SOCIAL POST COMPOSER ================= -->
+<div id="account-post-composer" class="account-post-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="account-post-composer-title">
+  <div class="account-post-modal-panel">
+    <div class="account-post-modal-heading"><h2 id="account-post-composer-title">Create a post</h2><button type="button" onclick="closePostComposer()" aria-label="Close">×</button></div>
+    <label class="account-post-file-picker">Add photos or a video<input id="account-post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple></label>
+    <div id="account-post-preview" class="account-post-preview"></div>
+    <label for="account-post-caption-input">Caption</label><textarea id="account-post-caption-input" maxlength="2200" rows="4" placeholder="Write something..."></textarea>
+    <label for="account-post-song-select">Attach music from Eden Music</label><select id="account-post-song-select"><option value="">No music attached</option></select>
+    <p id="account-post-composer-message" aria-live="polite"></p>
+    <button type="button" id="account-post-publish" class="primary-btn" onclick="publishAccountPost()">Publish</button>
+  </div>
+</div>
+
+<div id="account-connections-modal" class="account-post-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="account-connections-title">
+  <div class="account-post-modal-panel account-connections-panel">
+    <div class="account-post-modal-heading"><h2 id="account-connections-title">Followers</h2><button type="button" onclick="closeAccountConnections()" aria-label="Close">×</button></div>
+    <div id="account-connections-list" class="account-connections-list"></div>
+  </div>
+</div>
 
 <!-- ================= MESSAGE ================= -->
 <div id="message-box" class="message-box"></div>
