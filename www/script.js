@@ -1615,6 +1615,8 @@ async function loadPublicProfile(targetUserId = null) {
     }
 
     activeViewedProfileId = profile.user_id;
+    if (followersCount) followersCount.dataset.profileId = profile.user_id;
+    if (followingCount) followingCount.dataset.profileId = profile.user_id;
     const isOwnProfile = !!session?.user && profile.user_id === session.user.id;
     const canFollowViewedProfile = !!session?.user && !!targetUserId && !isOwnProfile;
     const name = document.getElementById("public-profile-name");
