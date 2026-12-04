@@ -88,7 +88,7 @@ async function togglePostLike(post,button) {
 
 async function openAccountPostViewer(post){
  const viewer=byId('tiktok-reel-viewer'),video=byId('tiktok-reel-video');if(!viewer||!video)return;
- viewer.querySelector('.tiktok-reel-post-image')?.remove();video.pause();video.removeAttribute('src');video.load();video.hidden=false;
+ viewer.querySelector('.tiktok-reel-post-image')?.remove();video.pause();video.onended=null;video.removeAttribute('src');video.load();video.hidden=false;
  viewer.dataset.accountPostId=post.id;viewer.dataset.accountPostIndex='0';
  const title=byId('tiktok-reel-title'),description=byId('tiktok-reel-description');if(title)title.textContent=post.profile?.display_name||'Eden Music Member';if(description)description.textContent=post.caption||'';
  const isVideo=post.media_type==='video';if(isVideo){video.src=post.media_urls?.[0]||'';video.muted=window.tiktokReelMuted||false;video.load();video.play().catch(()=>{});}else{
