@@ -3890,3 +3890,18 @@ body.global-search-open { overflow: hidden; }
 #public-reels-container .account-post-reel-card .account-post-delete {
     margin-left: auto;
 }
+
+#tiktok-reel-viewer .tiktok-reel-post-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#tiktok-reel-viewer .tiktok-reel-actions button.is-liked{color:#ff8eae}
+.account-post-comments-panel{position:fixed;inset:0;z-index:100001;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.58)}
+.account-post-comments-panel.active{display:flex}
+.account-post-comments-backdrop{position:absolute;inset:0}
+.account-post-comments-sheet{position:relative;z-index:1;width:min(100%,620px);max-height:72vh;display:flex;flex-direction:column;padding:16px;background:#17131f;color:#fff;border-radius:18px 18px 0 0}
+.account-post-comments-sheet header{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+.account-post-comments-sheet header button{border:0;background:transparent;color:#fff;font-size:26px}
+.account-post-comments-list{overflow:auto;min-height:100px;padding:10px 0}
+.account-post-comment{padding:8px 2px}.account-post-comment strong{font-size:13px}.account-post-comment p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.account-post-comment-empty{padding:20px;color:#aaa2b8;text-align:center}
+.account-post-comments-sheet form{display:flex;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}
+.account-post-comments-sheet input{flex:1;min-width:0;padding:12px;border:1px solid rgba(255,255,255,.16);border-radius:22px;background:#0f0c14;color:#fff;font:inherit}
+.account-post-comments-sheet form button{padding:0 16px;border:0;border-radius:22px;background:#8b5cf6;color:#fff;font-weight:700}
