@@ -6779,6 +6779,7 @@ function openTikTokReel(video) {
     }
 
     viewerVideo.pause();
+    if (tiktokMuteButton) tiktokMuteButton.hidden = false;
     viewerVideo.removeAttribute("src");
     viewerVideo.load();
     viewerVideo.src = reelSource;
