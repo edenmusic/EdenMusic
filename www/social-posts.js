@@ -127,19 +127,27 @@ function createPostCard(post,userId,{compact=false}={}) {
   const card = node("article",compact ? "account-post-card account-post-grid-card" : "account-post-card");
   card.id = "post-" + post.id;
   if (compact) {
-    const preview = post.media_type === "video" ? node("div","account-post-grid-video","▶") : node("div","account-post-grid-image");
+    const preview = node("div",post.media_type === "video" ? "account-post-grid-video" : "account-post-grid-image");
     if (post.media_type === "video") {
-      preview.style.backgroundImage = "url('" + (post.media_urls?.[0] || "") + "')";
+      const video=node("video","account-post-grid-preview");
+      video.src=post.media_urls?.[0] || "";
+      video.muted=true; video.playsInline=true; video.preload="metadata";
+      const play=node("span","account-post-grid-play","▶");
+      preview.append(video,play);
     } else {
-      preview.style.backgroundImage = "url('" + (post.media_urls?.[0] || "") + "')";
+      const image=node("img","account-post-grid-preview");
+      image.src=post.media_urls?.[0] || ""; image.alt="Post photo"; image.loading="lazy";
+      preview.append(image);
     }
     card.append(preview);
-    card.addEventListener("click", () => {
-      card.classList.toggle("account-post-expanded");
+    card.addEventListener("click", event => {
+      event.stopPropagation();
       const existing = card.querySelector(".account-post-expanded-content");
       if (existing) { existing.remove(); return; }
       const detail = createPostCard(post,userId);
+      detail.removeAttribute("id");
       detail.classList.add("account-post-expanded-content");
+      detail.addEventListener("click",innerEvent=>innerEvent.stopPropagation());
       card.append(detail);
     });
     return card;
@@ -251,11 +259,7 @@ async function loadProfilePosts(profileId,tab="posts") {
       container.append(empty);
       return;
     }
-    if(tab==="posts") {
-      posts.forEach(post=>container.append(createPostCard(post,user?.id,{compact:true})));
-    } else {
-      posts.forEach(post=>container.append(createPostCard(post,user?.id)));
-    }
+    posts.forEach(post=>container.append(createPostCard(post,user?.id,{compact:true})));
   } catch(error) {
     console.error("Profile posts error:",error);
     if(request===profilePostsRequest) container.replaceChildren(node("p","profile-content-empty","Posts could not be loaded."));
