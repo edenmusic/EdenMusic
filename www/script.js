@@ -14,40 +14,41 @@ let loadedTracks = [];
 
 // Load songs from Supabase
 async function loadSongsFromSupabase() {
-    const { data, error } = await supabase
-        .from("song")
-        .select("*")
-        .order("title");
-
-    if (error) {
-        console.error(
-            "Supabase songs error:",
-            JSON.stringify(error, null, 2)
-        );
+    const { data: artistProfiles, error: artistError } = await supabase
+        .from("profiles").select("user_id").eq("role", "artist");
+    if (artistError) {
+        console.error("EdenMusic artist catalogue error:", artistError);
         return;
     }
-
-    loadedTracks = data.map(song => ({ id: song.id, title: song.title, artist: song.artist || "Eden", duration: song.duration, audioUrl: song.audio_url, coverUrl: song.cover_url, videoUrl: song.video_url || "", lyrics: song.lyrics || "", publisherDisplayName: song.publisher_display_name || "" }));
-    data.forEach(song => {
-        const track = {
-            id: song.id,
-            title: song.title,
-            artist: song.artist || "Eden",
-            duration: song.duration,
-            audioUrl: song.audio_url,
-            coverUrl: song.cover_url,
-            videoUrl: song.video_url || "",
-            lyrics: song.lyrics || "",
-        };
-
-        // Allow lookup by both UUID and title
+    const artistIds = (artistProfiles || []).map(profile => profile.user_id);
+    if (!artistIds.length) {
+        loadedTracks = [];
+        dynamicTrackDatabase = {};
+        renderSongList();
+        return;
+    }
+    const { data, error } = await supabase.from("song").select("*")
+        .in("owner_id", artistIds).order("title");
+    if (error) {
+        console.error("Supabase songs error:", JSON.stringify(error, null, 2));
+        return;
+    }
+    loadedTracks = (data || []).map(song => ({
+        id: song.id, title: song.title, artist: song.artist || "Eden",
+        duration: song.duration, audioUrl: song.audio_url, coverUrl: song.cover_url,
+        videoUrl: song.video_url || "", lyrics: song.lyrics || "",
+        publisherDisplayName: song.publisher_display_name || "", ownerId: song.owner_id,
+        albumTitle: song.album_title || "", genre: song.genre || "R&B",
+        releaseDate: song.release_date || "", playCount: song.play_count || 0
+    }));
+    dynamicTrackDatabase = {};
+    loadedTracks.forEach(song => {
+        const track = { id:song.id, title:song.title, artist:song.artist, duration:song.duration,
+            audioUrl:song.audioUrl, coverUrl:song.coverUrl, videoUrl:song.videoUrl, lyrics:song.lyrics };
         dynamicTrackDatabase[song.id] = track;
-        dynamicTrackDatabase[song.title] = track; dynamicTrackDatabase[song.title.toLowerCase()] = track;
+        dynamicTrackDatabase[song.title] = track;
+        dynamicTrackDatabase[song.title.toLowerCase()] = track;
     });
-
-    console.log("Songs loaded from Supabase:", data);
-    console.log("EDEN SONG DATA:", JSON.stringify(data, null, 2));
-    console.log("EDEN VIDEO FROM DATABASE:", JSON.stringify(data.map(song => ({ title: song.title, video_url: song.video_url })), null, 2));
     renderSongList();
     renderFeaturedSong();
 }
