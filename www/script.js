@@ -8306,10 +8306,13 @@ async function loadArtistSubscriptionPanel(profile, client = supabase) {
             const details = document.createElement("div"); details.className = "artist-subscription-plan-details";
             const name = document.createElement("strong"); name.textContent = plan.name;
             const price = document.createElement("span");
-            try { price.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(Number(plan.amount_minor) / 100); }
-            catch { price.textContent = plan.currency + " " + (Number(plan.amount_minor) / 100).toFixed(2); }
+            if (plan.id === "free") price.textContent = "KSh 0 / month";
+            else {
+                try { price.textContent = new Intl.NumberFormat(undefined, { style: "currency", currency: plan.currency }).format(Number(plan.amount_minor) / 100); }
+                catch { price.textContent = plan.currency + " " + (Number(plan.amount_minor) / 100).toFixed(2); }
+            }
             const duration = document.createElement("small");
-            duration.textContent = plan.duration_days + " days" + (plan.description ? " · " + plan.description : "");
+            duration.textContent = (plan.id === "free" ? "No expiry" : plan.duration_days + " days") + (plan.description ? " · " + plan.description : "");
             details.append(name, price, duration);
             const button = document.createElement("button"); button.type = "button"; button.className = "primary-btn";
             const isCurrentPlan = active && subscription?.plan_id === plan.id;
