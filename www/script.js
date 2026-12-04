@@ -2350,8 +2350,9 @@ async function loadPublicReels() {
 
     if (vaultError || linkedError) {
         console.error("Public video load error:", vaultError || linkedError);
-        container.innerHTML =
-            '<p class="dashboard-empty">Could not load reels.</p>';
+        container.replaceChildren();
+        await window.loadHomePosts?.();
+        if (!container.children.length) container.innerHTML = '<p class="dashboard-empty">Behind-the-scenes videos are temporarily unavailable.</p>';
         return;
     }
 
@@ -2361,12 +2362,6 @@ async function loadPublicReels() {
     ]
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .slice(0, 5);
-
-    if (!videos.length) {
-        container.innerHTML =
-            '<p class="dashboard-empty">No reels available yet.</p>';
-        return;
-    }
 
     container.innerHTML = videos.map(video => `
         <article class="reel-card" id="fun-vault-video-${video.id}">
@@ -2389,6 +2384,9 @@ async function loadPublicReels() {
         </article>
     `).join("");
 
+    if (!videos.length) container.replaceChildren();
+    await window.loadHomePosts?.();
+    if (!container.children.length) container.innerHTML = '<p class="dashboard-empty">No behind-the-scenes videos or account posts yet.</p>';
     console.log("Public reels loaded:", videos);
 }
 window.loadPublicReels = loadPublicReels;
