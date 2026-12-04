@@ -3695,3 +3695,57 @@ body.global-search-open { overflow: hidden; }
 }
 
 .listing-publisher-attribution { display: block; margin-top: 5px; color: var(--muted, #aaa2b8); font-size: .78rem; line-height: 1.4; }
+
+
+/* ================= ACCOUNT SOCIAL POSTS ================= */
+.profile-stat-button {
+  border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.profile-stat-button strong { color: #fff; }
+.account-home-feed { display:flex; flex-direction:column; gap:18px; max-width:760px; margin:0 auto; }
+.account-post-card { width:100%; min-width:0; overflow:hidden; border:1px solid rgba(255,255,255,.09); border-radius:16px; background:#17131f; color:#fff; }
+.account-post-header { display:flex; align-items:center; gap:10px; padding:12px 14px; }
+.account-post-avatar,.account-connection-avatar { width:38px; height:38px; flex:0 0 38px; border-radius:50%; object-fit:cover; background:#30283b; }
+.account-post-author-info { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.account-post-author { border:0; padding:0; background:none; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+.account-post-handle { color:#aaa2b8; font-size:12px; }
+.account-post-own-label { margin-left:auto; color:#aaa2b8; font-size:12px; }
+.account-post-media { position:relative; width:100%; overflow:hidden; background:#08070b; }
+.account-post-media.is-video { aspect-ratio:9/16; max-height:76vh; }
+.account-post-video { display:block; width:100%; height:100%; max-height:76vh; object-fit:cover; background:#08070b; }
+.account-post-photo-track { display:flex; width:100%; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.account-post-photo-track::-webkit-scrollbar { display:none; }
+.account-post-photo { display:block; flex:0 0 100%; width:100%; max-height:76vh; aspect-ratio:4/5; object-fit:contain; background:#08070b; scroll-snap-align:center; }
+.account-post-swipe-hint { position:absolute; right:12px; top:12px; padding:5px 9px; border-radius:20px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; }
+.account-post-caption { margin:12px 14px 4px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.account-post-song { display:block; margin:8px 14px; padding:8px 10px; border:1px solid rgba(168,121,255,.35); border-radius:20px; background:#211a2d; color:#d6baff; cursor:pointer; }
+.account-post-actions { display:flex; flex-wrap:wrap; gap:8px; padding:10px 12px 12px; }
+.account-post-action { border:0; border-radius:20px; padding:8px 10px; color:#ddd5e8; background:#282230; cursor:pointer; font:inherit; font-size:13px; }
+.account-post-action.is-liked { color:#ff9cb5; }
+.account-post-delete { margin-left:auto; color:#ffb4b4; }
+.profile-content-grid .account-post-grid-card { position:relative; aspect-ratio:1; overflow:hidden; border-radius:0; cursor:pointer; }
+.account-post-grid-image,.account-post-grid-video { width:100%; height:100%; background-size:cover; background-position:center; background-color:#201b28; }
+.account-post-grid-video { display:grid; place-items:center; color:white; font-size:26px; background-blend-mode:overlay; background-color:rgba(0,0,0,.2); }
+.account-post-grid-card.account-post-expanded { grid-column:1/-1; aspect-ratio:auto; cursor:default; }
+.account-post-expanded-content { margin-top:0; }
+.account-post-modal { position:fixed; inset:0; z-index:15000; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.78); overflow:auto; }
+.account-post-modal-panel { width:min(100%,560px); max-height:92vh; overflow:auto; padding:20px; border:1px solid rgba(255,255,255,.12); border-radius:18px; background:#17131f; color:#fff; }
+.account-post-modal-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.account-post-modal-heading h2 { margin:0; font-size:20px; }
+.account-post-modal-heading button { border:0; background:transparent; color:#fff; font-size:28px; cursor:pointer; }
+.account-post-modal-panel label { display:block; margin:12px 0 6px; color:#ddd5e8; }
+.account-post-modal-panel textarea,.account-post-modal-panel select { width:100%; box-sizing:border-box; padding:12px; border:1px solid rgba(255,255,255,.16); border-radius:10px; background:#0f0c14; color:#fff; font:inherit; }
+.account-post-file-picker { display:block; padding:14px; border:1px dashed rgba(168,121,255,.6); border-radius:12px; text-align:center; cursor:pointer; }
+.account-post-file-picker input { display:block; width:100%; margin-top:8px; }
+.account-post-preview { display:flex; gap:8px; overflow-x:auto; margin:12px 0; }
+.account-post-preview-item { flex:0 0 100px; width:100px; height:130px; object-fit:cover; border-radius:8px; background:#08070b; }
+.account-connections-list { display:flex; flex-direction:column; gap:4px; }
+.account-connection-row { display:flex; align-items:center; gap:12px; width:100%; padding:10px; border:0; border-radius:10px; background:transparent; color:#fff; text-align:left; cursor:pointer; }
+.account-connection-row:hover { background:#282230; }
+.account-connection-details { display:flex; flex-direction:column; gap:3px; }
+.account-connection-details small { color:#aaa2b8; }
+@media(max-width:520px) {
+ .account-post-modal { align-items:flex-end; padding:0; }
+ .account-post-modal-panel { width:100%; max-height:94vh; border-radius:18px 18px 0 0; }
+ .account-post-media.is-video,.account-post-video { max-height:70vh; }
+}
