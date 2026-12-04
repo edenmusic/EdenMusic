@@ -86,6 +86,22 @@ async function togglePostLike(post,button) {
   finally { button.disabled = false; }
 }
 
+async function openAccountPostViewer(post){
+ const viewer=byId('tiktok-reel-viewer'),video=byId('tiktok-reel-video');if(!viewer||!video)return;
+ viewer.querySelector('.tiktok-reel-post-image')?.remove();video.pause();video.removeAttribute('src');video.load();video.hidden=false;
+ viewer.dataset.accountPostId=post.id;viewer.dataset.accountPostIndex='0';
+ const title=byId('tiktok-reel-title'),description=byId('tiktok-reel-description');if(title)title.textContent=post.profile?.display_name||'Eden Music Member';if(description)description.textContent=post.caption||'';
+ const isVideo=post.media_type==='video';if(isVideo){video.src=post.media_urls?.[0]||'';video.muted=window.tiktokReelMuted||false;video.load();video.play().catch(()=>{});}else{
+  video.hidden=true;const img=node('img','tiktok-reel-post-image');img.src=post.media_urls?.[0]||'';img.alt=post.caption||'Post photo';viewer.insertBefore(img,viewer.querySelector('.tiktok-reel-gradient'));
+  img.addEventListener('touchstart',e=>img.dataset.startX=String(e.touches[0].clientX),{passive:true});img.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-Number(img.dataset.startX||0);if(Math.abs(dx)<60||post.media_urls.length<2)return;let i=Number(viewer.dataset.accountPostIndex||0);i=Math.max(0,Math.min(post.media_urls.length-1,i+(dx<0?1:-1)));viewer.dataset.accountPostIndex=String(i);img.src=post.media_urls[i];},{passive:true});}
+ const like=byId('tiktok-reel-like'),comment=byId('tiktok-reel-comment'),share=byId('tiktok-reel-share'),mute=byId('tiktok-reel-mute');if(mute)mute.hidden=!isVideo;
+ if(like){like.hidden=false;const user=await getCurrentUser();const [mine,count]=await Promise.all([user?supabase.from('account_post_likes').select('id').eq('post_id',post.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null}),supabase.from('account_post_likes').select('id',{count:'exact',head:true}).eq('post_id',post.id)]);like.textContent=(mine.data?'♥ ':'♡ ')+(count.count||0);like.onclick=async()=>{const u=await getCurrentUser();if(!u){window.showMessage?.('Sign in to like posts.');return;}const {data:old,error}=await supabase.from('account_post_likes').select('id').eq('post_id',post.id).eq('user_id',u.id).maybeSingle();if(error){window.showMessage?.(error.message);return;}const result=old?await supabase.from('account_post_likes').delete().eq('id',old.id).eq('user_id',u.id):await supabase.from('account_post_likes').insert({post_id:post.id,user_id:u.id});if(result.error){window.showMessage?.(result.error.message);return;}const [m,n]=await Promise.all([supabase.from('account_post_likes').select('id').eq('post_id',post.id).eq('user_id',u.id).maybeSingle(),supabase.from('account_post_likes').select('id',{count:'exact',head:true}).eq('post_id',post.id)]);like.textContent=(m.data?'♥ ':'♡ ')+(n.count||0);like.classList.toggle('is-liked',!!m.data);};}
+ if(comment){comment.hidden=false;comment.onclick=()=>openAccountPostComments(post);}if(share){share.hidden=false;share.onclick=()=>sharePost(post);}
+ viewer.classList.add('active');document.body.style.overflow='hidden';
+}
+async function openAccountPostComments(post){let panel=byId('account-post-comments-panel');if(!panel){panel=node('div','account-post-comments-panel');panel.id='account-post-comments-panel';panel.innerHTML='<div class="account-post-comments-backdrop"></div><section class="account-post-comments-sheet"><header><strong>Comments</strong><button type="button">×</button></header><div class="account-post-comments-list"></div><form><input maxlength="1000" placeholder="Add a comment..." required><button>Post</button></form></section>';panel.querySelector('.account-post-comments-backdrop').onclick=()=>panel.classList.remove('active');panel.querySelector('header button').onclick=()=>panel.classList.remove('active');panel.querySelector('form').onsubmit=async e=>{e.preventDefault();const input=panel.querySelector('input'),user=await getCurrentUser(),value=input.value.trim();if(!user){window.showMessage?.('Sign in to comment.');return;}if(!value)return;const {error}=await supabase.from('account_post_comments').insert({post_id:panel.dataset.postId,user_id:user.id,comment_text:value});if(error){window.showMessage?.(error.message);return;}input.value='';await loadAccountPostComments(panel.dataset.postId);};document.body.append(panel);}panel.dataset.postId=post.id;panel.classList.add('active');await loadAccountPostComments(post.id);}
+async function loadAccountPostComments(id){const panel=byId('account-post-comments-panel'),list=panel.querySelector('.account-post-comments-list');list.replaceChildren(node('p','account-post-comment-empty','Loading comments...'));const {data,error}=await supabase.from('account_post_comments').select('user_id,comment_text').eq('post_id',id).order('created_at',{ascending:true});if(error){list.replaceChildren(node('p','account-post-comment-empty','Could not load comments.'));return;}if(!data?.length){list.replaceChildren(node('p','account-post-comment-empty','No comments yet.'));return;}const ids=[...new Set(data.map(x=>x.user_id))],{data:profiles}=await supabase.from('profiles').select('user_id,display_name,username').in('user_id',ids),map=new Map((profiles||[]).map(x=>[x.user_id,x]));list.replaceChildren();data.forEach(x=>{const row=node('article','account-post-comment');row.append(node('strong',null,map.get(x.user_id)?.display_name||map.get(x.user_id)?.username||'Eden Music Member'),node('p',null,x.comment_text));list.append(row);});}
+window.openAccountPostViewer=openAccountPostViewer;
 async function addPostComment(post) {
   try {
     const user = await getCurrentUser();
@@ -142,13 +158,7 @@ function createPostCard(post,userId,{compact=false}={}) {
     card.append(preview);
     card.addEventListener("click", event => {
       event.stopPropagation();
-      const existing = card.querySelector(".account-post-expanded-content");
-      if (existing) { existing.remove(); return; }
-      const detail = createPostCard(post,userId);
-      detail.removeAttribute("id");
-      detail.classList.add("account-post-expanded-content");
-      detail.addEventListener("click",innerEvent=>innerEvent.stopPropagation());
-      card.append(detail);
+      openAccountPostViewer(post);
     });
     return card;
   }
@@ -194,6 +204,7 @@ function createPostCard(post,userId,{compact=false}={}) {
     }
   }
   card.append(media);
+  media.addEventListener('click',event=>{event.stopPropagation();openAccountPostViewer(post);});
   if (post.caption) card.append(node("p","account-post-caption",post.caption));
   if (post.song) {
     const song=node("button","account-post-song","♫ "+post.song.title+" · "+(post.song.artist || "Eden"));
