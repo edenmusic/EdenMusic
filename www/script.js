@@ -14,21 +14,9 @@ let loadedTracks = [];
 
 // Load songs from Supabase
 async function loadSongsFromSupabase() {
-    const { data: artistProfiles, error: artistError } = await supabase
-        .from("profiles").select("user_id").eq("role", "artist");
-    if (artistError) {
-        console.error("EdenMusic artist catalogue error:", artistError);
-        return;
-    }
-    const artistIds = (artistProfiles || []).map(profile => profile.user_id);
-    if (!artistIds.length) {
-        loadedTracks = [];
-        dynamicTrackDatabase = {};
-        renderSongList();
-        return;
-    }
-    const { data, error } = await supabase.from("song").select("*")
-        .in("owner_id", artistIds).order("title");
+    // The Music screen is a catalogue of every song stored in EdenMusic,
+    // regardless of the uploader's current account role or owner profile.
+    const { data, error } = await supabase.from("song").select("*").order("title");
     if (error) {
         console.error("Supabase songs error:", JSON.stringify(error, null, 2));
         return;
