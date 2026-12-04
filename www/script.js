@@ -746,6 +746,7 @@ function openMusicScreen() {
     if (screen) {
         screen.classList.add("active");
         document.body.classList.add("music-open");
+        window.refreshMusicLibrary?.().catch(error => console.warn("Music account refresh failed:", error));
     }
 }
 
