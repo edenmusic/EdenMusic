@@ -3764,6 +3764,59 @@ body.global-search-open { overflow: hidden; }
 
 
 /* Account posts share the Behind the Scenes reel cards and horizontal feed. */
+#fan-vault-screen #fan-vault-videos .account-post-reel-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 430px;
+    aspect-ratio: 9 / 16;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: #080808;
+    color: #fff;
+    overflow: hidden;
+}
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-header {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 12px;
+    background: linear-gradient(180deg, rgba(0,0,0,.72), transparent);
+}
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-media {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: #080808;
+}
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-video,
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: cover;
+    background: #080808;
+}
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-photo-track { width:100%; height:100%; }
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-caption,
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-song,
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-actions {
+    position: relative;
+    z-index: 3;
+    margin: 0;
+    background: linear-gradient(0deg, rgba(0,0,0,.78), rgba(0,0,0,.18));
+}
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-caption { padding:26px 12px 8px; max-height:100px; overflow:auto; }
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-song { align-self:flex-start; margin:0 10px 6px; background:rgba(30,24,40,.88); }
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-actions { gap:5px; padding:8px; }
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-action { padding:6px 8px; background:rgba(35,30,42,.88); font-size:11px; }
+#fan-vault-screen #fan-vault-videos .account-post-reel-card .account-post-delete { margin-left:auto; }
 #public-reels-container .account-post-reel-card {
     position: relative;
     display: flex;
